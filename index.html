@@ -2135,22 +2135,31 @@ window.uiuFallOfferings = uiuFallOfferings;
         const coreCourses = (window.uiuCurriculum && window.uiuCurriculum[tri]) ? window.uiuCurriculum[tri] : [];
         if (coreCourses.length === 0) return;
 
-        // Populate planned courses with core courses of selected trimester
-        coreCourses.forEach(c => {
-            if (!plannedCourses.some(p => p.code === c.code)) {
-                const isLab = c.cr === 1.0 || (c.title && c.title.toLowerCase().includes('lab'));
-                plannedCourses.push({
-                    code: c.code,
-                    title: c.title,
-                    cr: c.cr,
-                    type: isLab ? 'Lab' : 'Theory',
-                    isCore: true
-                });
-            }
+        // Replace planned courses with core courses of selected trimester
+        plannedCourses = coreCourses.map(c => {
+            const isLab = c.cr === 1.0 || (c.title && c.title.toLowerCase().includes('lab'));
+            return {
+                code: c.code,
+                title: c.title,
+                cr: c.cr,
+                type: isLab ? 'Lab' : 'Theory',
+                isCore: true
+            };
         });
 
+        const newCodes = new Set(plannedCourses.map(p => p.code));
+        mySectionClasses = mySectionClasses.filter(c => newCodes.has(c.courseCode) || (c.course && plannedCourses.some(p => c.course.includes(p.code))));
+        backupClasses = backupClasses.filter(b => newCodes.has(b.courseCode) || (b.course && plannedCourses.some(p => b.course.includes(p.code))));
+        if (previewCandidate && !newCodes.has(previewCandidate.courseCode)) {
+            previewCandidate = null;
+            window.previewCandidate = null;
+        }
+
         savePlannedCourses();
+        saveSectionClasses();
+        saveBackupClasses();
         renderPlannerCourses();
+        renderSectionRoutine();
     }
 
     function clearTrimesterPlan() {
