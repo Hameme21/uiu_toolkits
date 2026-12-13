@@ -1884,27 +1884,27 @@ window.uiuFallOfferings = uiuFallOfferings;
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    // --- THEME TOGGLE (System -> Light -> Orange -> Dark) ---
-    let currentTheme = localStorage.getItem('theme') || 'system';
+    // --- THEME TOGGLE (Orange Default -> Dark Orange -> Auto) ---
+    let currentTheme = localStorage.getItem('theme') || 'orange';
 
     function applyTheme(theme) {
         const btn = document.getElementById('btn-theme');
         let isDark = false;
-        let isOrange = false;
+        let isOrange = true;
 
         if (theme === 'system') {
             isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            isOrange = !isDark;
             if (btn) btn.innerHTML = '<span>💻</span><span class="cmd-label-text">Auto</span>';
-        } else if (theme === 'orange') {
-            isOrange = true;
-            if (btn) btn.innerHTML = '<span>🍊</span><span class="cmd-label-text">Orange</span>';
         } else if (theme === 'dark') {
             isDark = true;
+            isOrange = false;
             if (btn) btn.innerHTML = '<span>🌙</span><span class="cmd-label-text">Dark</span>';
         } else {
-            theme = 'light';
+            theme = 'orange';
             isDark = false;
-            if (btn) btn.innerHTML = '<span>☀️</span><span class="cmd-label-text">Light</span>';
+            isOrange = true;
+            if (btn) btn.innerHTML = '<span>🍊</span><span class="cmd-label-text">Orange</span>';
         }
 
         document.body.classList.toggle('dark-mode', isDark);
@@ -1915,15 +1915,13 @@ window.uiuFallOfferings = uiuFallOfferings;
     }
 
     function toggleTheme() {
-        // Cycle through: System -> Light -> Orange -> Dark -> System
-        if (currentTheme === 'system') {
-            applyTheme('light');
-        } else if (currentTheme === 'light') {
-            applyTheme('orange');
-        } else if (currentTheme === 'orange') {
+        // Cycle through: Orange -> Dark Orange -> Auto -> Orange
+        if (currentTheme === 'orange' || currentTheme === 'light') {
             applyTheme('dark');
-        } else {
+        } else if (currentTheme === 'dark') {
             applyTheme('system');
+        } else {
+            applyTheme('orange');
         }
     }
 

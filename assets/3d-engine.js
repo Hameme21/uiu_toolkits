@@ -139,27 +139,27 @@
                     </defs>
                     <g fill="none" stroke-linecap="round">
                         <ellipse cx="90" cy="90" rx="68" ry="26" transform="rotate(-28 90 90)" stroke="currentColor" stroke-opacity="0.35" stroke-width="2.5"/>
-                        <ellipse cx="90" cy="90" rx="52" ry="20" transform="rotate(42 90 90)" stroke="#4f46e5" stroke-opacity="0.85" stroke-width="3"/>
+                        <ellipse cx="90" cy="90" rx="52" ry="20" transform="rotate(42 90 90)" stroke="#ea580c" stroke-opacity="0.88" stroke-width="3"/>
                         <circle cx="90" cy="90" r="24" fill="url(#orreryCore)" stroke="currentColor" stroke-opacity="0.25" stroke-width="1.5"/>
                         <ellipse cx="90" cy="90" rx="25" ry="7" stroke="#94a3b8" stroke-width="1.8"/>
-                        <circle cx="144" cy="60" r="7" fill="#d97706"/>
+                        <circle cx="144" cy="60" r="7" fill="#f97316"/>
                         <circle cx="53" cy="126" r="4.5" fill="#94a3b8"/>
                     </g>
                 </svg>`,
             'schedule-stack': `
                 <svg viewBox="0 0 160 120" class="uiu-3d-fallback-svg" aria-hidden="true">
                     <g transform="translate(80,60)">
-                        <rect x="-46" y="10" width="92" height="22" rx="6" transform="skewX(-18)" fill="#1e293b" stroke="#475569"/>
-                        <rect x="-46" y="-8" width="92" height="22" rx="6" transform="skewX(-18)" fill="#334155" stroke="#4f46e5"/>
-                        <rect x="-46" y="-26" width="92" height="22" rx="6" transform="skewX(-18)" fill="#f8fafc" stroke="#cbd5e1"/>
-                        <rect x="-34" y="-19" width="38" height="4" rx="2" transform="skewX(-18)" fill="#d97706"/>
+                        <rect x="-46" y="10" width="92" height="22" rx="6" transform="skewX(-18)" fill="#291b12" stroke="#574032"/>
+                        <rect x="-46" y="-8" width="92" height="22" rx="6" transform="skewX(-18)" fill="#432c1d" stroke="#ea580c"/>
+                        <rect x="-46" y="-26" width="92" height="22" rx="6" transform="skewX(-18)" fill="#fff7ed" stroke="#fed7aa"/>
+                        <rect x="-34" y="-19" width="38" height="4" rx="2" transform="skewX(-18)" fill="#ea580c"/>
                     </g>
                 </svg>`,
             'chrono-prism': `
                 <svg viewBox="0 0 140 140" class="uiu-3d-fallback-svg" aria-hidden="true">
-                    <ellipse cx="70" cy="70" rx="54" ry="20" transform="rotate(-30 70 70)" fill="none" stroke="#4f46e5" stroke-width="3"/>
-                    <rect x="44" y="44" width="52" height="52" rx="14" fill="#1e293b" stroke="#475569" stroke-width="2"/>
-                    <circle cx="116" cy="43" r="5" fill="#d97706"/>
+                    <ellipse cx="70" cy="70" rx="54" ry="20" transform="rotate(-30 70 70)" fill="none" stroke="#ea580c" stroke-width="3"/>
+                    <rect x="44" y="44" width="52" height="52" rx="14" fill="#291b12" stroke="#574032" stroke-width="2"/>
+                    <circle cx="116" cy="43" r="5" fill="#f97316"/>
                 </svg>`
         };
         const slot = container.querySelector('.uiu-3d-canvas-host');
@@ -194,6 +194,7 @@
                 targetTiltX: 0,
                 targetTiltY: 0,
                 scale: 1, scaleVel: 0,
+                appearScale: 1, appearScaleVel: 0,
                 bounceY: 0, bounceYVel: 0,
                 spread: 0, spreadVel: 0,
                 orbitBoost: 0, orbitBoostVel: 0
@@ -300,6 +301,23 @@
             this.physics.orbitBoost = Math.min(4.0, this.physics.orbitBoost + 2.4);
         }
 
+        triggerAppearAnimation() {
+            if (prefersReducedMotion()) {
+                this.physics.appearScale = 1;
+                this.physics.appearScaleVel = 0;
+                return;
+            }
+            this.physics.appearScale = 0.44;
+            this.physics.appearScaleVel = 2.4;
+            this.physics.rotY = this.restY - 1.05;
+            this.physics.rotYVel = 4.2;
+            this.physics.rotX = this.restX + 0.35;
+            this.physics.rotXVel = -1.2;
+            this.physics.bounceY = -0.28;
+            this.physics.bounceYVel = 1.65;
+            this.physics.orbitBoost = Math.min(3.4, this.physics.orbitBoost + 2.2);
+        }
+
         async init() {
             if (this.isLoaded || this.disposed) return;
             if (!canUseWebGL()) {
@@ -388,6 +406,7 @@
                 this.isLoaded = true;
                 this.container.classList.add('is-ready');
                 this.resize();
+                this.triggerAppearAnimation();
                 this.renderFrame(0.016);
                 if (this.isVisible && !prefersReducedMotion()) {
                     this.startLoop();
@@ -403,26 +422,19 @@
             this.themeMode = mode;
             if (!this.ambientLight) return;
             if (mode === 'dark') {
-                this.ambientLight.intensity = 0.65;
-                this.keyLight.intensity = 1.75;
-                this.fillLight.color.setHex(0x60a5fa);
-                this.fillLight.intensity = 0.95;
-                this.rimLight.color.setHex(0x818cf8);
-                this.rimLight.intensity = 1.35;
-            } else if (mode === 'orange') {
-                this.ambientLight.intensity = 0.88;
-                this.keyLight.intensity = 1.55;
-                this.fillLight.color.setHex(0xffedd5);
+                this.ambientLight.intensity = 0.72;
+                this.keyLight.intensity = 1.85;
+                this.fillLight.color.setHex(0xfed7aa);
                 this.fillLight.intensity = 0.92;
-                this.rimLight.color.setHex(0xf97316);
-                this.rimLight.intensity = 1.1;
+                this.rimLight.color.setHex(0xfb923c);
+                this.rimLight.intensity = 1.45;
             } else {
-                this.ambientLight.intensity = 0.9;
-                this.keyLight.intensity = 1.5;
-                this.fillLight.color.setHex(0xdbeafe);
-                this.fillLight.intensity = 0.85;
-                this.rimLight.color.setHex(0x4f46e5);
-                this.rimLight.intensity = 0.9;
+                this.ambientLight.intensity = 0.88;
+                this.keyLight.intensity = 1.58;
+                this.fillLight.color.setHex(0xffedd5);
+                this.fillLight.intensity = 0.94;
+                this.rimLight.color.setHex(0xf97316);
+                this.rimLight.intensity = 1.15;
             }
         }
 
@@ -437,12 +449,16 @@
         }
 
         setVisible(visible) {
+            const wasVisible = this.isVisible;
             this.isVisible = visible;
             if (visible) {
                 if (!this.isLoaded) {
                     this.init();
                 } else {
                     this.resize();
+                    if (!wasVisible) {
+                        this.triggerAppearAnimation();
+                    }
                     if (!prefersReducedMotion()) {
                         this.startLoop();
                     } else {
@@ -498,6 +514,7 @@
                 stepSpring(this.physics, 'rotY', targetRotY, 36, 6.2, dt);
             }
             stepSpring(this.physics, 'scale', targetScale, 190, 16, dt);
+            stepSpring(this.physics, 'appearScale', 1.0, 110, 13, dt);
             stepSpring(this.physics, 'bounceY', 0, 140, 11, dt);
             stepSpring(this.physics, 'spread', targetSpread, 120, 14, dt);
             stepSpring(this.physics, 'orbitBoost', 0, 12, 5.5, dt);
@@ -506,7 +523,7 @@
             this.pivotGroup.rotation.x = this.physics.rotX;
             this.pivotGroup.rotation.y = this.physics.rotY;
             this.pivotGroup.position.y = microFloat + this.physics.bounceY;
-            this.pivotGroup.scale.setScalar(Math.max(0.7, this.physics.scale));
+            this.pivotGroup.scale.setScalar(Math.max(0.35, this.physics.scale * this.physics.appearScale));
 
             // Sub-part kinetic physics per Blender model
             const spinFactor = 1 + Math.max(0, this.physics.orbitBoost);
@@ -592,6 +609,13 @@
                 vp.physics.rotYVel = THREE_CLAMP(vp.physics.rotYVel + impulse * 0.45, -4.5, 4.5);
                 vp.physics.orbitBoost = Math.min(2.2, vp.physics.orbitBoost + Math.abs(impulse) * 0.35);
             });
+        };
+
+        // Trigger physical 3D appearing animation for a specific container
+        window.uiuTrigger3DAppear = function (stageEl) {
+            if (stageEl && stageEl._uiuViewport) {
+                stageEl._uiuViewport.triggerAppearAnimation();
+            }
         };
 
         document.addEventListener('visibilitychange', () => {

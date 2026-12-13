@@ -7,50 +7,50 @@
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-    /* Core Neutral Palette (Light Mode) */
-    --bg-body: #F8FAFC;
+    /* Core UIU Orange Palette (Site-Wide Default) */
+    --bg-body: #FDF7F2;
     --bg-container: #FFFFFF;
     --bg-card: #FFFFFF;
-    --bg-subtle: #F1F5F9;
+    --bg-subtle: #F7ECE2;
     --bg-input: #FFFFFF;
-    --bg-hover: #F1F5F9;
+    --bg-hover: #F2E2D4;
 
-    --text-main: #0F172A;
-    --text-color: #0F172A;
-    --text-muted: #64748B;
-    --text-faint: #94A3B8;
+    --text-main: #1C140E;
+    --text-color: #1C140E;
+    --text-muted: #6E5B4E;
+    --text-faint: #9B8677;
 
-    --border-color: #E2E8F0;
-    --border-strong: #CBD5E1;
+    --border-color: #ECD8C8;
+    --border-strong: #DBC1AC;
 
-    /* Restrained Brand & Semantic Accents */
-    --primary-color: #4F46E5;
-    --primary-hover: #4338CA;
-    --primary-soft: rgba(79, 70, 229, 0.08);
-    --secondary-color: #0F172A;
-    --accent-blue: #0284C7;
+    /* UIU Signature Burnt Orange & Semantic Accents */
+    --primary-color: #EA580C;
+    --primary-hover: #C2410C;
+    --primary-soft: rgba(234, 88, 12, 0.11);
+    --secondary-color: #005696;
+    --accent-blue: #005696;
     --accent-amber: #D97706;
     --accent-emerald: #059669;
     --accent-rose: #DC2626;
 
-    --course-added-bg: #EEF2FF;
-    --table-header-bg: #F1F5F9;
-    --table-header-text: #0F172A;
+    --course-added-bg: #FFF3E8;
+    --table-header-bg: #F7ECE2;
+    --table-header-text: #1C140E;
 
     /* Alerts (Restrained) */
     --clash-bg: rgba(220, 38, 38, 0.06);
     --clash-border: rgba(220, 38, 38, 0.35);
     --same-day-bg: rgba(217, 119, 6, 0.07);
     --same-day-border: rgba(217, 119, 6, 0.35);
-    --warning-bg: rgba(217, 119, 6, 0.08);
-    --warning-text: #92400E;
-    --warning-border: rgba(217, 119, 6, 0.25);
+    --warning-bg: rgba(234, 88, 12, 0.09);
+    --warning-text: #9A3412;
+    --warning-border: rgba(234, 88, 12, 0.25);
 
     /* Subtle Elevation & Radii */
-    --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
-    --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.04);
-    --shadow: 0 8px 24px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
-    --shadow-lg: 0 20px 48px rgba(15, 23, 42, 0.12);
+    --shadow-xs: 0 1px 2px rgba(124, 45, 18, 0.05);
+    --shadow-sm: 0 2px 8px rgba(124, 45, 18, 0.07), 0 1px 2px rgba(124, 45, 18, 0.04);
+    --shadow: 0 8px 24px rgba(124, 45, 18, 0.08), 0 1px 3px rgba(124, 45, 18, 0.04);
+    --shadow-lg: 0 20px 48px rgba(124, 45, 18, 0.14);
 
     --radius-sm: 6px;
     --radius-md: 10px;
@@ -60,88 +60,71 @@
     --sidebar-collapsed-width: 68px;
     --topbar-height: 56px;
 
-    --gradient-primary: linear-gradient(135deg, #4F46E5 0%, #3B82F6 100%);
-    --gradient-secondary: linear-gradient(135deg, #1E293B 0%, #334155 100%);
-    --transition-fast: 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
-    --transition-spring: 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    --gradient-primary: linear-gradient(135deg, #F37021 0%, #EA580C 100%);
+    --gradient-secondary: linear-gradient(135deg, #291B12 0%, #432C1D 100%);
+    --transition-fast: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    --transition-spring: 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body.dark-mode {
-    --bg-body: #090A0F;
-    --bg-container: #11131A;
-    --bg-card: #11131A;
-    --bg-subtle: #181B24;
-    --bg-input: #151821;
-    --bg-hover: #1D212D;
+    --bg-body: #0D0A08;
+    --bg-container: #15110E;
+    --bg-card: #15110E;
+    --bg-subtle: #1E1814;
+    --bg-input: #1A1411;
+    --bg-hover: #271F19;
 
-    --text-main: #F1F5F9;
-    --text-color: #F1F5F9;
-    --text-muted: #94A3B8;
-    --text-faint: #64748B;
+    --text-main: #FFF7ED;
+    --text-color: #FFF7ED;
+    --text-muted: #B8A596;
+    --text-faint: #7E6D5F;
 
-    --border-color: #232734;
-    --border-strong: #32384A;
+    --border-color: #2E231C;
+    --border-strong: #433328;
 
-    --primary-color: #6366F1;
-    --primary-hover: #818CF8;
-    --primary-soft: rgba(99, 102, 241, 0.14);
-    --secondary-color: #38BDF8;
+    --primary-color: #F97316;
+    --primary-hover: #FB923C;
+    --primary-soft: rgba(249, 115, 22, 0.15);
+    --secondary-color: #FDBA74;
     --accent-blue: #38BDF8;
     --accent-amber: #F59E0B;
     --accent-emerald: #10B981;
     --accent-rose: #F87171;
 
-    --course-added-bg: rgba(99, 102, 241, 0.12);
-    --table-header-bg: #181B24;
-    --table-header-text: #F1F5F9;
+    --course-added-bg: rgba(249, 115, 22, 0.13);
+    --table-header-bg: #1E1814;
+    --table-header-text: #FFF7ED;
 
-    --clash-bg: rgba(239, 68, 68, 0.10);
+    --clash-bg: rgba(239, 68, 68, 0.12);
     --clash-border: rgba(248, 113, 113, 0.35);
-    --same-day-bg: rgba(245, 158, 11, 0.10);
+    --same-day-bg: rgba(245, 158, 11, 0.12);
     --same-day-border: rgba(245, 158, 11, 0.35);
-    --warning-bg: rgba(245, 158, 11, 0.10);
-    --warning-text: #FCD34D;
-    --warning-border: rgba(245, 158, 11, 0.25);
+    --warning-bg: rgba(249, 115, 22, 0.14);
+    --warning-text: #FDBA74;
+    --warning-border: rgba(249, 115, 22, 0.30);
 
-    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
-    --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.4);
-    --shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
-    --shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.7);
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.45);
+    --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.5);
+    --shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+    --shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.78);
 }
 
 body.orange-mode {
-    --bg-body: #FDF8F3;
+    --bg-body: #FDF7F2;
     --bg-container: #FFFFFF;
     --bg-card: #FFFFFF;
-    --bg-subtle: #F7EDE4;
+    --bg-subtle: #F7ECE2;
     --bg-input: #FFFFFF;
-    --bg-hover: #F2E4D7;
-
-    --text-main: #1A1410;
-    --text-color: #1A1410;
-    --text-muted: #6E5D50;
-    --text-faint: #9C897B;
-
-    --border-color: #ECDCCF;
-    --border-strong: #DBC2AE;
-
+    --bg-hover: #F2E2D4;
+    --text-main: #1C140E;
+    --text-color: #1C140E;
+    --text-muted: #6E5B4E;
+    --border-color: #ECD8C8;
+    --border-strong: #DBC1AC;
     --primary-color: #EA580C;
     --primary-hover: #C2410C;
-    --primary-soft: rgba(234, 88, 12, 0.10);
-    --secondary-color: #005696;
-    --accent-blue: #005696;
-    --accent-amber: #D97706;
-    --accent-emerald: #059669;
-    --accent-rose: #DC2626;
-
-    --course-added-bg: #FFF4EC;
-    --table-header-bg: #F7EDE4;
-    --table-header-text: #1A1410;
-
-    --gradient-primary: linear-gradient(135deg, #F37021 0%, #EA580C 100%);
-    --shadow-xs: 0 1px 2px rgba(124, 45, 18, 0.05);
-    --shadow-sm: 0 2px 8px rgba(124, 45, 18, 0.07), 0 1px 2px rgba(124, 45, 18, 0.04);
-    --shadow: 0 8px 24px rgba(124, 45, 18, 0.08), 0 1px 3px rgba(124, 45, 18, 0.04);
+    --primary-soft: rgba(234, 88, 12, 0.11);
+    --course-added-bg: #FFF3E8;
 }
 
 *, *::before, *::after {
@@ -403,7 +386,7 @@ body.sidebar-collapsed .sidebar-link-btn {
 
 .app-topbar {
     height: var(--topbar-height);
-    background: rgba(248, 250, 252, 0.85);
+    background: rgba(253, 247, 242, 0.86);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--border-color);
@@ -415,14 +398,11 @@ body.sidebar-collapsed .sidebar-link-btn {
     position: sticky;
     top: 0;
     z-index: 800;
+    transition: background-color 0.25s ease, border-color 0.25s ease;
 }
 
 body.dark-mode .app-topbar {
-    background: rgba(9, 10, 15, 0.84);
-}
-
-body.orange-mode .app-topbar {
-    background: rgba(253, 248, 243, 0.86);
+    background: rgba(13, 10, 8, 0.86);
 }
 
 .topbar-left {
@@ -567,6 +547,7 @@ body.orange-mode .app-topbar {
     margin: 0 auto;
     padding: clamp(20px, 3vw, 34px) clamp(16px, 3vw, 32px) 48px;
     flex: 1;
+    perspective: 1400px;
 }
 
 .tool-section {
@@ -575,28 +556,29 @@ body.orange-mode .app-topbar {
 
 .tool-section.active {
     display: block;
-    animation: pageEnter 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    transform-origin: center top;
+    animation: pageEnter3D 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes pageEnter {
+@keyframes pageEnter3D {
     from {
         opacity: 0;
-        transform: translateY(10px) scale(0.996);
+        transform: perspective(1200px) translate3d(0, 20px, -34px) rotateX(3.5deg) scale(0.986);
     }
     to {
         opacity: 1;
-        transform: translateY(0) scale(1);
+        transform: perspective(1200px) translate3d(0, 0, 0) rotateX(0deg) scale(1);
     }
 }
 
-/* Scroll Progress Hairline & Scroll-Reveal Motion */
+/* Scroll Progress Hairline & 3D Scroll-Appearing Animation */
 .scroll-progress-bar {
     position: absolute;
     left: 0;
     right: 0;
     bottom: -1px;
-    height: 2px;
-    background: var(--primary-color);
+    height: 2.5px;
+    background: linear-gradient(90deg, #F37021, #EA580C);
     transform-origin: left center;
     transform: scaleX(0);
     opacity: 0;
@@ -607,19 +589,20 @@ body.orange-mode .app-topbar {
 
 .scroll-reveal {
     opacity: 0;
-    transform: translateY(14px) scale(0.992);
+    transform-origin: center top;
+    transform: perspective(1000px) translate3d(0, 34px, -44px) rotateX(9deg) scale(0.95);
     will-change: opacity, transform;
 }
 
 .scroll-reveal.is-revealed {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: perspective(1000px) translate3d(0, 0, 0) rotateX(0deg) scale(1);
     transition:
-        opacity 0.44s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
-        transform 0.44s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+        opacity 0.52s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+        transform 0.52s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
         border-color var(--transition-fast),
         box-shadow var(--transition-fast),
-        background-color 0.22s ease;
+        background-color 0.24s ease;
     will-change: auto;
 }
 
@@ -731,18 +714,18 @@ h3 {
 .uiu-3d-stage {
     position: relative;
     border-radius: var(--radius-lg);
-    background: radial-gradient(circle at 60% 35%, rgba(79, 70, 229, 0.08) 0%, transparent 72%), var(--bg-subtle);
+    background: radial-gradient(circle at 60% 35%, rgba(234, 88, 12, 0.12) 0%, transparent 72%), var(--bg-subtle);
     border: 1px solid var(--border-color);
     overflow: hidden;
     cursor: grab;
     touch-action: none;
     user-select: none;
     outline: none;
-    transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
 }
 
-body.orange-mode .uiu-3d-stage {
-    background: radial-gradient(circle at 60% 35%, rgba(234, 88, 12, 0.11) 0%, transparent 72%), var(--bg-subtle);
+body.dark-mode .uiu-3d-stage {
+    background: radial-gradient(circle at 60% 35%, rgba(249, 115, 22, 0.16) 0%, transparent 72%), var(--bg-subtle);
 }
 
 .uiu-3d-stage:hover {
@@ -1454,19 +1437,14 @@ input:focus, select:focus {
 
 #unifiedRoutineTable th.th-hour {
     width: 10.1667% !important;
-    background: #1E293B !important;
-    color: #F8FAFC !important;
+    background: #291B12 !important;
+    color: #FFF7ED !important;
     font-size: 0.76rem !important;
     padding: 10px 4px !important;
 }
 
 body.dark-mode #unifiedRoutineTable th.th-hour {
-    background: #161A25 !important;
-}
-
-body.orange-mode #unifiedRoutineTable th.th-hour {
-    background: #291D16 !important;
-    color: #FFF7ED !important;
+    background: #1C130E !important;
 }
 
 #unifiedRoutineTable td.timeline-row-cell {
@@ -2154,11 +2132,11 @@ body.dark-mode .routine-badge-makeup { color: #38BDF8; }
 @keyframes modalSpringIn {
     from {
         opacity: 0;
-        transform: translateY(12px) scale(0.975);
+        transform: perspective(1000px) translate3d(0, 22px, -28px) rotateX(5deg) scale(0.955);
     }
     to {
         opacity: 1;
-        transform: translateY(0) scale(1);
+        transform: perspective(1000px) translate3d(0, 0, 0) rotateX(0deg) scale(1);
     }
 }
 

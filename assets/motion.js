@@ -16,6 +16,8 @@
     let rafPending = false;
 
     const REVEAL_SELECTOR = [
+        '.page-header',
+        '.uiu-3d-stage',
         '.today-section-card',
         '.dash-hero',
         '.dash-kpi-strip .kpi-tile',
@@ -97,6 +99,9 @@
                 if (entry.isIntersecting) {
                     const el = entry.target;
                     el.classList.add('is-revealed');
+                    if (el.classList.contains('uiu-3d-stage') && typeof window.uiuTrigger3DAppear === 'function') {
+                        window.uiuTrigger3DAppear(el);
+                    }
                     scrollObserver.unobserve(el);
                 }
             });
