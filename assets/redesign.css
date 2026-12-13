@@ -2515,3 +2515,228 @@ body.dark-mode .routine-badge-makeup { color: #38BDF8; }
     border-color: var(--primary-color);
     background: var(--bg-container);
 }
+
+/* ==========================================================================
+   3D LOADING OVERLAY (Zero-Flash CSS 3D Gyro + Blender WebGL Handoff)
+   ========================================================================== */
+.uiu-loader-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background:
+        radial-gradient(circle at 50% 42%, rgba(234, 88, 12, 0.14) 0%, rgba(234, 88, 12, 0.03) 38%, transparent 70%),
+        var(--bg-body);
+    color: var(--text-main);
+    opacity: 1;
+    visibility: visible;
+    transform: perspective(1200px) translateZ(0) scale(1);
+    transition:
+        opacity 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+        visibility 0.52s ease;
+}
+
+body.dark-mode .uiu-loader-overlay {
+    background:
+        radial-gradient(circle at 50% 42%, rgba(249, 115, 22, 0.18) 0%, rgba(249, 115, 22, 0.04) 40%, transparent 72%),
+        var(--bg-body);
+}
+
+.uiu-loader-overlay.is-exiting {
+    opacity: 0;
+    transform: perspective(1200px) translateZ(72px) scale(1.045);
+    pointer-events: none;
+}
+
+.uiu-loader-overlay.is-hidden {
+    display: none;
+}
+
+.loader-card {
+    width: 100%;
+    max-width: 380px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.loader-3d-viewport {
+    position: relative;
+    width: 240px;
+    height: 240px;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    perspective: 920px;
+}
+
+/* Immediate CSS 3D Gyroscope visible at 0ms before WebGL finishes loading */
+.loader-css-3d {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-style: preserve-3d;
+    transition: opacity 0.35s ease, transform 0.4s ease;
+    pointer-events: none;
+}
+
+.loader-3d-viewport.has-webgl .loader-css-3d {
+    opacity: 0;
+    transform: scale(0.82);
+}
+
+.loader-css-ring {
+    position: absolute;
+    border-radius: 50%;
+    transform-style: preserve-3d;
+}
+
+.loader-css-ring--outer {
+    width: 194px;
+    height: 194px;
+    border: 2.5px solid rgba(234, 88, 12, 0.55);
+    box-shadow: 0 0 22px rgba(234, 88, 12, 0.22);
+    animation: gyroOuter 3.6s linear infinite;
+}
+
+.loader-css-ring--mid {
+    width: 146px;
+    height: 146px;
+    border: 3px solid #EA580C;
+    border-top-color: #FDBA74;
+    animation: gyroMid 2.4s linear infinite;
+}
+
+.loader-css-ring--inner {
+    width: 98px;
+    height: 98px;
+    border: 2px dashed rgba(249, 115, 22, 0.72);
+    animation: gyroInner 1.9s linear infinite;
+}
+
+.loader-css-core {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #291B12 0%, #EA580C 100%);
+    box-shadow: 0 10px 28px rgba(234, 88, 12, 0.45);
+    animation: coreSpin3D 2.8s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+@keyframes gyroOuter {
+    0% { transform: rotateX(62deg) rotateY(18deg) rotateZ(0deg); }
+    100% { transform: rotateX(62deg) rotateY(18deg) rotateZ(360deg); }
+}
+
+@keyframes gyroMid {
+    0% { transform: rotateX(-52deg) rotateY(32deg) rotateZ(360deg); }
+    100% { transform: rotateX(-52deg) rotateY(32deg) rotateZ(0deg); }
+}
+
+@keyframes gyroInner {
+    0% { transform: rotateX(24deg) rotateY(-58deg) rotateZ(0deg); }
+    100% { transform: rotateX(24deg) rotateY(-58deg) rotateZ(360deg); }
+}
+
+@keyframes coreSpin3D {
+    0% { transform: rotateX(0deg) rotateY(0deg) scale(1); }
+    50% { transform: rotateX(180deg) rotateY(180deg) scale(1.08); }
+    100% { transform: rotateX(360deg) rotateY(360deg) scale(1); }
+}
+
+/* Live Blender WebGL stage layered cleanly above CSS 3D fallback */
+.uiu-3d-stage--loader {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: none !important;
+    background: transparent !important;
+    border-radius: 50%;
+    opacity: 0;
+    transition: opacity 0.38s ease;
+}
+
+.loader-3d-viewport.has-webgl .uiu-3d-stage--loader {
+    opacity: 1;
+}
+
+.loader-eyebrow {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--primary-color);
+    margin-bottom: 4px;
+}
+
+.loader-title {
+    font-size: 1.35rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: var(--text-main);
+    margin: 0 0 16px;
+}
+
+.loader-progress-meta {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+}
+
+.loader-percent {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: var(--primary-color);
+}
+
+.loader-progress-track {
+    width: 100%;
+    height: 4px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 16px;
+}
+
+.loader-progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #F37021, #EA580C);
+    border-radius: 999px;
+    transition: width 0.14s ease-out;
+}
+
+.loader-skip-btn {
+    padding: 6px 14px;
+    font-size: 0.78rem;
+    border-radius: 999px;
+    color: var(--text-muted);
+}
+
+.loader-skip-btn:hover {
+    color: var(--primary-color);
+    border-color: var(--primary-color);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .loader-css-ring,
+    .loader-css-core {
+        animation: none !important;
+    }
+}

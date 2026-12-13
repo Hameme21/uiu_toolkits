@@ -158,7 +158,96 @@
         requestAnimationFrame(updateScrollUI);
     }
 
+    function init3DLoader() {
+        const overlay = document.getElementById('uiu-3d-loader');
+        if (!overlay) return;
+
+        const fillEl = document.getElementById('loaderProgressFill');
+        const pctEl = document.getElementById('loaderProgressPct');
+        const statusEl = document.getElementById('loaderStatusText');
+        const skipBtn = document.getElementById('loaderSkipBtn');
+
+        let dismissed = false;
+        let rafId = null;
+
+        function finishLoader(immediate = false) {
+            if (dismissed) return;
+            dismissed = true;
+            if (rafId) cancelAnimationFrame(rafId);
+
+            if (fillEl) fillEl.style.width = '100%';
+            if (pctEl) pctEl.textContent = '100%';
+            if (statusEl) statusEl.textContent = 'Workspace ready';
+
+            if (!prefersReducedMotion() && typeof window.uiuTriggerLoader3DExit === 'function') {
+                window.uiuTriggerLoader3DExit();
+            }
+
+            const preDelay = (immediate || prefersReducedMotion()) ? 0 : 120;
+            const exitDelay = prefersReducedMotion() ? 60 : 520;
+            setTimeout(() => {
+                overlay.classList.add('is-exiting');
+                setTimeout(() => {
+                    overlay.classList.add('is-hidden');
+                    const loaderStage = overlay.querySelector('.uiu-3d-stage[data-loader="true"]');
+                    if (loaderStage && loaderStage._uiuViewport) {
+                        loaderStage._uiuViewport.setVisible(false);
+                    }
+                    if (typeof window.uiuRefresh3DViewports === 'function') {
+                        window.uiuRefresh3DViewports();
+                    }
+                    if (typeof window.uiuRefreshScrollAnimations === 'function') {
+                        window.uiuRefreshScrollAnimations();
+                    }
+                }, exitDelay);
+            }, preDelay);
+        }
+
+        function runSequence() {
+            dismissed = false;
+            overlay.classList.remove('is-hidden', 'is-exiting');
+
+            const loaderStage = overlay.querySelector('.uiu-3d-stage[data-loader="true"]');
+            if (loaderStage && loaderStage._uiuViewport) {
+                loaderStage._uiuViewport.setVisible(true);
+            }
+
+            const duration = prefersReducedMotion() ? 140 : 1150;
+            const start = performance.now();
+
+            function step(now) {
+                if (dismissed) return;
+                const elapsed = now - start;
+                const raw = Math.min(1, elapsed / duration);
+                const eased = 1 - Math.pow(1 - raw, 3);
+                const pct = Math.min(100, Math.round(eased * 100));
+
+                if (fillEl) fillEl.style.width = pct + '%';
+                if (pctEl) pctEl.textContent = pct + '%';
+                if (statusEl) {
+                    if (pct < 38) statusEl.textContent = 'Loading Fall 2026 schedule...';
+                    else if (pct < 82) statusEl.textContent = 'Calibrating 3D physics...';
+                    else statusEl.textContent = 'Workspace ready';
+                }
+
+                if (raw < 1) {
+                    rafId = requestAnimationFrame(step);
+                } else {
+                    finishLoader();
+                }
+            }
+            rafId = requestAnimationFrame(step);
+        }
+
+        if (skipBtn) {
+            skipBtn.onclick = () => finishLoader(true);
+        }
+        window.replay3DLoader = runSequence;
+        runSequence();
+    }
+
     function init() {
+        init3DLoader();
         setupScrollProgressAndBackToTop();
         window.addEventListener('scroll', onWindowScroll, { passive: true });
         window.addEventListener('resize', onWindowScroll, { passive: true });

@@ -44,6 +44,49 @@
 <script defer src="assets/motion.js"></script>
 </head>
 <body>
+<script>
+/* Pre-paint theme hydration so 3D loading page matches theme with zero flash */
+(function () {
+    try {
+        var t = localStorage.getItem('theme') || 'light';
+        if (t === 'orange') t = 'light';
+        var isDark = t === 'dark' || (t === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.body.classList.toggle('dark-mode', isDark);
+        document.body.classList.toggle('orange-mode', !isDark);
+    } catch (e) {
+        document.body.classList.add('orange-mode');
+    }
+})();
+</script>
+
+<!-- 3D Loading Page Overlay (Instant CSS 3D Gyroscope + Live Blender WebGL Handoff) -->
+<div id="uiu-3d-loader" class="uiu-loader-overlay" role="status" aria-live="polite" aria-label="Loading UIU Toolkits workspace">
+    <div class="loader-card">
+        <div class="loader-3d-viewport">
+            <!-- Instant 0ms CSS 3D Gyroscope Emblem -->
+            <div class="loader-css-3d" aria-hidden="true">
+                <div class="loader-css-ring loader-css-ring--outer"></div>
+                <div class="loader-css-ring loader-css-ring--mid"></div>
+                <div class="loader-css-ring loader-css-ring--inner"></div>
+                <div class="loader-css-core"></div>
+            </div>
+            <!-- Live Blender 3D WebGL Sculpture Stage -->
+            <div class="uiu-3d-stage uiu-3d-stage--loader" data-model="academic-orrery" data-loader="true" aria-label="Interactive 3D Loading Emblem">
+                <div class="uiu-3d-canvas-host"></div>
+            </div>
+        </div>
+        <div class="loader-eyebrow">UIU CSE · Fall 2026</div>
+        <h2 class="loader-title">UIU Toolkits</h2>
+        <div class="loader-progress-meta">
+            <span id="loaderStatusText">Loading workspace...</span>
+            <span id="loaderProgressPct" class="loader-percent">0%</span>
+        </div>
+        <div class="loader-progress-track">
+            <div id="loaderProgressFill" class="loader-progress-fill"></div>
+        </div>
+        <button type="button" id="loaderSkipBtn" class="btn-action loader-skip-btn">Enter Workspace →</button>
+    </div>
+</div>
 
 <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleNavigation(false)"></div>
 
@@ -1722,6 +1765,18 @@ window.uiuFallOfferings = uiuFallOfferings;
                 });
             }
         });
+
+        if (!q || 'replay 3d loading intro animation'.includes(q)) {
+            results.push({
+                title: 'Replay 3D Loading Page',
+                sub: 'Launch the interactive 3D gyroscope intro sequence',
+                tag: '3D FX',
+                action: () => {
+                    closeCommandPalette();
+                    if (typeof window.replay3DLoader === 'function') window.replay3DLoader();
+                }
+            });
+        }
 
         if (q.length >= 2 && Array.isArray(window.uiuFallOfferings)) {
             const seenCodes = new Set();

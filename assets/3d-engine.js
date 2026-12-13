@@ -172,6 +172,7 @@
         constructor(container) {
             this.container = container;
             this.modelName = container.dataset.model || 'academic-orrery';
+            this.isLoaderStage = container.dataset.loader === 'true';
             this.host = container.querySelector('.uiu-3d-canvas-host');
             this.themeMode = document.body.classList.contains('dark-mode') ? 'dark' : (document.body.classList.contains('orange-mode') ? 'orange' : 'light');
             this.isVisible = false;
@@ -351,7 +352,7 @@
 
                 this.scene = new THREE.Scene();
                 this.camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 50);
-                this.camera.position.set(0, 0.25, this.modelName === 'academic-orrery' ? 5.6 : 4.2);
+                this.camera.position.set(0, 0.25, this.isLoaderStage ? 4.7 : (this.modelName === 'academic-orrery' ? 5.6 : 4.2));
                 this.camera.lookAt(0, 0, 0);
 
                 // Three-point studio lighting calibrated for metallic + ceramic PBR
@@ -392,6 +393,20 @@
                 this.modelGroup.scale.setScalar(normScale);
                 this.modelGroup.add(modelScene);
                 this.pivotGroup.add(this.modelGroup);
+
+                // Add outer architectural precision halo when running as the 3D Loader centerpiece
+                if (this.isLoaderStage) {
+                    const haloGeo = new THREE.TorusGeometry(1.52, 0.022, 14, 72);
+                    const haloMat = new THREE.MeshStandardMaterial({
+                        color: 0xea580c,
+                        metalness: 0.85,
+                        roughness: 0.22
+                    });
+                    this.loaderHaloMesh = new THREE.Mesh(haloGeo, haloMat);
+                    this.loaderHaloMesh.rotation.set(Math.PI * 0.38, Math.PI * 0.16, 0);
+                    this.pivotGroup.add(this.loaderHaloMesh);
+                }
+
                 this.scene.add(this.pivotGroup);
 
                 // Index named Blender nodes for per-part orbital/stack physics
@@ -405,6 +420,8 @@
 
                 this.isLoaded = true;
                 this.container.classList.add('is-ready');
+                const parentViewport = this.container.closest('.loader-3d-viewport');
+                if (parentViewport) parentViewport.classList.add('has-webgl');
                 this.resize();
                 this.triggerAppearAnimation();
                 this.renderFrame(0.016);
@@ -526,8 +543,12 @@
             this.pivotGroup.scale.setScalar(Math.max(0.35, this.physics.scale * this.physics.appearScale));
 
             // Sub-part kinetic physics per Blender model
-            const spinFactor = 1 + Math.max(0, this.physics.orbitBoost);
+            const spinFactor = (this.isLoaderStage ? 1.85 : 1) + Math.max(0, this.physics.orbitBoost);
             if (!reduced) {
+                if (this.loaderHaloMesh) {
+                    this.loaderHaloMesh.rotation.z += dt * 1.15 * spinFactor;
+                    this.loaderHaloMesh.rotation.y += dt * 0.45;
+                }
                 if (this.modelName === 'academic-orrery') {
                     if (this.parts.RingInner) {
                         this.parts.RingInner.rotation.z += dt * 0.48 * spinFactor;
@@ -584,12 +605,25 @@
             const vp = new Spring3DViewport(stage);
             stage._uiuViewport = vp;
             activeViewports.add(vp);
-            if (io) {
+            if (vp.isLoaderStage) {
+                vp.setVisible(true);
+            } else if (io) {
                 io.observe(stage);
             } else {
                 vp.setVisible(stage.offsetParent !== null);
             }
         });
+
+        // Trigger exit velocity burst on loader 3D stage right before dismiss
+        window.uiuTriggerLoader3DExit = function () {
+            activeViewports.forEach((vp) => {
+                if (vp.isLoaderStage) {
+                    vp.physics.orbitBoost = 4.5;
+                    vp.physics.rotYVel += 6.0;
+                    vp.physics.scaleVel += 2.2;
+                }
+            });
+        };
 
         // Sync visibility on tab switch (when .tool-section toggles display)
         window.uiuRefresh3DViewports = function () {
