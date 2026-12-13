@@ -1884,8 +1884,9 @@ window.uiuFallOfferings = uiuFallOfferings;
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    // --- THEME TOGGLE (Orange Default -> Dark Orange -> Auto) ---
-    let currentTheme = localStorage.getItem('theme') || 'orange';
+    // --- THEME TOGGLE (Light -> Dark -> Auto, all UIU Orange themed) ---
+    let currentTheme = localStorage.getItem('theme') || 'light';
+    if (currentTheme === 'orange') currentTheme = 'light';
 
     function applyTheme(theme) {
         const btn = document.getElementById('btn-theme');
@@ -1901,10 +1902,10 @@ window.uiuFallOfferings = uiuFallOfferings;
             isOrange = false;
             if (btn) btn.innerHTML = '<span>🌙</span><span class="cmd-label-text">Dark</span>';
         } else {
-            theme = 'orange';
+            theme = 'light';
             isDark = false;
             isOrange = true;
-            if (btn) btn.innerHTML = '<span>🍊</span><span class="cmd-label-text">Orange</span>';
+            if (btn) btn.innerHTML = '<span>☀️</span><span class="cmd-label-text">Light</span>';
         }
 
         document.body.classList.toggle('dark-mode', isDark);
@@ -1915,13 +1916,13 @@ window.uiuFallOfferings = uiuFallOfferings;
     }
 
     function toggleTheme() {
-        // Cycle through: Orange -> Dark Orange -> Auto -> Orange
-        if (currentTheme === 'orange' || currentTheme === 'light') {
+        // Cycle through: Light -> Dark -> Auto -> Light
+        if (currentTheme === 'light' || currentTheme === 'orange') {
             applyTheme('dark');
         } else if (currentTheme === 'dark') {
             applyTheme('system');
         } else {
-            applyTheme('orange');
+            applyTheme('light');
         }
     }
 
