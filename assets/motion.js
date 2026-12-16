@@ -158,9 +158,47 @@
         requestAnimationFrame(updateScrollUI);
     }
 
+    function prepareBlankRevealState() {
+        const activeSection = document.querySelector('.tool-section.active');
+        if (!activeSection || prefersReducedMotion()) return;
+        const nodes = activeSection.querySelectorAll(REVEAL_SELECTOR);
+        nodes.forEach((el) => {
+            el.classList.add('scroll-reveal');
+            el.classList.remove('is-revealed');
+            el.style.removeProperty('--reveal-delay');
+        });
+    }
+
+    function releaseBlankRevealGate() {
+        if (window.__uiuRevealFailsafe) {
+            clearTimeout(window.__uiuRevealFailsafe);
+            window.__uiuRevealFailsafe = null;
+        }
+
+        // Pre-mark reveal targets cleanly while page is still blank so nothing flashes visible
+        prepareBlankRevealState();
+
+        const activeSection = document.querySelector('.tool-section.active');
+        if (activeSection && !prefersReducedMotion()) {
+            activeSection.style.animation = 'none';
+            void activeSection.offsetHeight;
+            activeSection.style.animation = '';
+        }
+
+        document.body.classList.remove('uiu-await-reveal');
+
+        if (typeof window.uiuRefresh3DViewports === 'function') {
+            window.uiuRefresh3DViewports();
+        }
+        refreshScrollAnimations();
+    }
+
     function init3DLoader() {
         const overlay = document.getElementById('uiu-3d-loader');
-        if (!overlay) return;
+        if (!overlay) {
+            releaseBlankRevealGate();
+            return;
+        }
 
         const fillEl = document.getElementById('loaderProgressFill');
         const pctEl = document.getElementById('loaderProgressPct');
@@ -183,8 +221,10 @@
                 window.uiuTriggerLoader3DExit();
             }
 
-            const preDelay = (immediate || prefersReducedMotion()) ? 0 : 120;
-            const exitDelay = prefersReducedMotion() ? 60 : 520;
+            const preDelay = (immediate || prefersReducedMotion()) ? 0 : 70;
+            const exitDelay = prefersReducedMotion() ? 30 : 340;
+            const blankBeatDelay = (immediate || prefersReducedMotion()) ? 0 : 50;
+
             setTimeout(() => {
                 overlay.classList.add('is-exiting');
                 setTimeout(() => {
@@ -193,18 +233,18 @@
                     if (loaderStage && loaderStage._uiuViewport) {
                         loaderStage._uiuViewport.setVisible(false);
                     }
-                    if (typeof window.uiuRefresh3DViewports === 'function') {
-                        window.uiuRefresh3DViewports();
-                    }
-                    if (typeof window.uiuRefreshScrollAnimations === 'function') {
-                        window.uiuRefreshScrollAnimations();
-                    }
+                    // Brief full-blank-page beat before cards & shell animate in from opacity: 0
+                    setTimeout(releaseBlankRevealGate, blankBeatDelay);
                 }, exitDelay);
             }, preDelay);
         }
 
         function runSequence() {
             dismissed = false;
+            if (!prefersReducedMotion()) {
+                document.body.classList.add('uiu-await-reveal');
+                prepareBlankRevealState();
+            }
             overlay.classList.remove('is-hidden', 'is-exiting');
 
             const loaderStage = overlay.querySelector('.uiu-3d-stage[data-loader="true"]');
@@ -262,6 +302,7 @@
                 if (!hasAddedElements) return;
                 clearTimeout(debounceTimer);
                 debounceTimer = setTimeout(() => {
+                    if (document.body.classList.contains('uiu-await-reveal')) return;
                     const active = document.querySelector('.tool-section.active');
                     if (!active) return;
                     const unrevealed = active.querySelectorAll(`${REVEAL_SELECTOR}`);
@@ -286,7 +327,9 @@
             domWatcher.observe(mainContainer, { childList: true, subtree: true });
         }
 
-        refreshScrollAnimations();
+        if (!document.getElementById('uiu-3d-loader') || prefersReducedMotion()) {
+            refreshScrollAnimations();
+        }
     }
 
     if (document.readyState === 'loading') {

@@ -45,7 +45,7 @@
 </head>
 <body>
 <script>
-/* Pre-paint theme hydration so 3D loading page matches theme with zero flash */
+/* Pre-paint theme & reveal-gate hydration so 3D loader exits cleanly to a full blank page before 3D reveal */
 (function () {
     try {
         var t = localStorage.getItem('theme') || 'light';
@@ -53,6 +53,13 @@
         var isDark = t === 'dark' || (t === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
         document.body.classList.toggle('dark-mode', isDark);
         document.body.classList.toggle('orange-mode', !isDark);
+        var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!reduced) {
+            document.body.classList.add('uiu-await-reveal');
+            window.__uiuRevealFailsafe = setTimeout(function () {
+                document.body.classList.remove('uiu-await-reveal');
+            }, 3000);
+        }
     } catch (e) {
         document.body.classList.add('orange-mode');
     }
