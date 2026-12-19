@@ -2094,6 +2094,124 @@ body.dark-mode .routine-badge-makeup { color: #38BDF8; }
     border-bottom: none;
 }
 
+.planner-degree-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 12px;
+    margin: 16px 0 18px;
+}
+
+.planner-degree-stat {
+    background: var(--bg-container);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    box-shadow: var(--shadow-xs);
+}
+
+.planner-degree-stat .stat-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+}
+
+.planner-degree-stat .stat-val {
+    font-family: var(--font-mono);
+    font-size: 1.08rem;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.planner-degree-stat .stat-sub {
+    font-size: 0.76rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+
+.planner-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    background: var(--bg-container);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    margin-bottom: 22px;
+}
+
+.planner-toolbar input[type="text"] {
+    flex: 1;
+    min-width: 220px;
+}
+
+.planner-filter-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.planner-prereq {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+    line-height: 1.35;
+}
+
+.planner-tri-submeta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.planner-offered-pill {
+    font-size: 0.68rem;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.12);
+    color: #059669;
+    border: 1px solid rgba(16, 185, 129, 0.25);
+    white-space: nowrap;
+}
+
+body.dark-mode .planner-offered-pill {
+    color: #34d399;
+    background: rgba(16, 185, 129, 0.16);
+}
+
+.planner-equiv-pill {
+    font-size: 0.69rem;
+    font-family: var(--font-mono);
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--bg-subtle);
+    color: var(--primary-color);
+    border: 1px solid var(--border-color);
+    white-space: nowrap;
+}
+
+.planner-section-block.is-hidden-section {
+    display: none;
+}
+
+.tri-card.is-filtered-out,
+.tri-course-item.is-filtered-out {
+    display: none;
+}
+
+.planner-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 16px;
+    margin-top: 12px;
+}
+
 /* ==========================================================================
    MODALS & COMMAND PALETTE
    ========================================================================== */
@@ -2475,6 +2593,11 @@ body.dark-mode .routine-badge-makeup { color: #38BDF8; }
 }
 
 .tri-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
     font-size: 0.96rem;
     font-weight: 600;
     color: var(--text-main);

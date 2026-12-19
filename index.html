@@ -661,7 +661,7 @@
                         </div>
                         <div>
                             <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 5px; display: block;">Total Degree Credits</label>
-                            <input type="number" id="goalTotalCredits" value="138" min="1">
+                            <input type="number" id="goalTotalCredits" value="141" min="1">
                         </div>
                         <div>
                             <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 5px; display: block;">Total Trimesters</label>
@@ -695,7 +695,7 @@
                         <option value="">-- Select Your Current Trimester --</option>
                     </select>
                     <div style="margin-top: 12px; display: flex; gap: 20px; font-size: 0.86rem; font-weight: 600;">
-                        <div>Remaining Credits: <span id="t-credits-left" style="font-family: var(--font-mono); color: var(--primary-color);">138</span></div>
+                        <div>Remaining Credits: <span id="t-credits-left" style="font-family: var(--font-mono); color: var(--primary-color);">141</span></div>
                         <div>Remaining Trimesters: <span id="t-tris-left" style="font-family: var(--font-mono); color: var(--primary-color);">12</span></div>
                     </div>
                 </div>
@@ -881,28 +881,74 @@
             <div id="planner-section" class="tool-section">
                 <div class="page-header">
                     <div class="page-header-copy">
-                        <div class="page-eyebrow">Curriculum Roadmap</div>
+                        <div class="page-eyebrow">Official B.Sc. in CSE Curriculum</div>
                         <h1 class="gradient-text">CSE Course Planner</h1>
-                        <p class="subtitle">Recommended 12-trimester sequence, General Education electives &amp; specialized Major tracks</p>
+                        <p class="subtitle">141.0-credit 12-trimester sequence, General Education (17 Cr), 5 Major Tracks &amp; Course Equivalences (effective Summer 2026 onwards)</p>
                     </div>
                     <div class="uiu-3d-stage uiu-3d-stage--accent" data-model="schedule-stack" aria-label="3D Curriculum Stack">
                         <div class="uiu-3d-canvas-host"></div>
                     </div>
                 </div>
 
-                <div class="disclaimer-box">
-                    💡 Pro Tip: Open <strong style="cursor: pointer; text-decoration: underline;" onclick="switchTab('cgpa')">CGPA Calc</strong> or <strong style="cursor: pointer; text-decoration: underline;" onclick="switchTab('sectionplanner')">Section Planner</strong> to auto-load any trimester directly from this curriculum.
+                <div class="planner-degree-strip">
+                    <div class="planner-degree-stat">
+                        <div class="stat-label">Degree Credits</div>
+                        <div class="stat-val">141.0 Cr</div>
+                        <div class="stat-sub">125.0 Theory · 16.0 Lab (incl. 6.0 FYDP)</div>
+                    </div>
+                    <div class="planner-degree-stat">
+                        <div class="stat-label">Electives &amp; Major</div>
+                        <div class="stat-val">5 Courses · 15 Cr</div>
+                        <div class="stat-sub">4+ in one track declares a specialization</div>
+                    </div>
+                    <div class="planner-degree-stat">
+                        <div class="stat-label">General Education</div>
+                        <div class="stat-val">17.0 Cr</div>
+                        <div class="stat-sub">8 Cr Compulsory + Any 3 Optional (9 Cr)</div>
+                    </div>
+                    <div class="planner-degree-stat">
+                        <div class="stat-label">Graduation Criteria</div>
+                        <div class="stat-val">CGPA ≥ 2.00</div>
+                        <div class="stat-sub">Pass all courses · FYDP minimum grade C</div>
+                    </div>
                 </div>
 
-                <h2 style="margin: 24px 0 12px;">📘 Core Trimesters (1–12)</h2>
-                <div id="plannerGrid" class="planner-grid"></div>
+                <div class="disclaimer-box">
+                    💡 Synced with UIU CSE Official Course Plan (<a href="https://cse.uiu.ac.bd/ug-program/course-plan/" target="_blank" rel="noopener noreferrer" style="color: var(--primary-color); font-weight: 600;">cse.uiu.ac.bd</a>). Previous batch students may also take the new courses and majors. Open <strong style="cursor: pointer; text-decoration: underline;" onclick="switchTab('cgpa')">CGPA Calc</strong> or <strong style="cursor: pointer; text-decoration: underline;" onclick="switchTab('sectionplanner')">Section Planner</strong> to auto-load any trimester.
+                </div>
 
-                <h2 style="margin: 34px 0 6px;">🏛️ General Education (GED Options)</h2>
-                <p style="color: var(--text-muted); margin: 0 0 14px; font-size: 0.86rem;">Students complete 3 GED Optional courses (Trimesters 9, 10, and 11) from the catalog below.</p>
-                <div id="gedGrid" class="planner-grid"></div>
+                <div class="planner-toolbar">
+                    <input type="text" id="plannerFilterInput" placeholder="Filter courses by code, title, track, or prerequisite (e.g. CSE 4889, Machine Learning, ECO)..." oninput="filterCoursePlanner()" autocomplete="off">
+                    <div class="planner-filter-pills">
+                        <button type="button" class="search-modal-filter-pill active" onclick="setPlannerSectionFilter('ALL', this)">All</button>
+                        <button type="button" class="search-modal-filter-pill" onclick="setPlannerSectionFilter('CORE', this)">Core (1–12)</button>
+                        <button type="button" class="search-modal-filter-pill" onclick="setPlannerSectionFilter('GED', this)">GED (17 Cr)</button>
+                        <button type="button" class="search-modal-filter-pill" onclick="setPlannerSectionFilter('ELECTIVE', this)">Majors (5 Tracks)</button>
+                        <button type="button" class="search-modal-filter-pill" onclick="setPlannerSectionFilter('SUMMARY', this)">Summary &amp; Equiv</button>
+                    </div>
+                </div>
 
-                <h2 style="margin: 34px 0 14px;">🔬 Elective Tracks (Majors)</h2>
-                <div id="electiveGrid" class="planner-grid"></div>
+                <div class="planner-section-block" data-planner-group="CORE">
+                    <h2 style="margin: 10px 0 12px;">📘 Core Trimester Sequence (1–12)</h2>
+                    <div id="plannerGrid" class="planner-grid"></div>
+                </div>
+
+                <div class="planner-section-block" data-planner-group="GED">
+                    <h2 style="margin: 34px 0 6px;">🏛️ General Education (17 Credits)</h2>
+                    <p style="color: var(--text-muted); margin: 0 0 14px; font-size: 0.86rem;">8.0 Credits Compulsory + Any 3 Optional courses (9.0 Credits) taken in Trimesters 10, 11, and 12.</p>
+                    <div id="gedGrid" class="planner-grid"></div>
+                </div>
+
+                <div class="planner-section-block" data-planner-group="ELECTIVE">
+                    <h2 style="margin: 34px 0 6px;">🔬 Elective Tracks (Any 5 · 15 Credits)</h2>
+                    <p style="color: var(--text-muted); margin: 0 0 14px; font-size: 0.86rem;">Complete any 5 elective courses (15.0 Cr). Completing at least 4 courses in one track declares a specialization.</p>
+                    <div id="electiveGrid" class="planner-grid"></div>
+                </div>
+
+                <div class="planner-section-block" data-planner-group="SUMMARY">
+                    <h2 style="margin: 34px 0 12px;">📊 Curriculum Summary &amp; Course Equivalences</h2>
+                    <div id="plannerSummaryGrid" class="planner-summary-grid"></div>
+                </div>
             </div>
         </main>
 
@@ -994,7 +1040,7 @@
                 <option value="AI and Data Science">AI and Data Science</option>
                 <option value="Software Engineering">Software Engineering</option>
                 <option value="Network and Cyber Security">Network and Cyber Security</option>
-                <option value="Embedded System and Robotics / Hardware">Embedded System and Robotics / Hardware</option>
+                <option value="Embedded Systems, Robotics, and AI">Embedded Systems, Robotics, and AI</option>
                 <option value="Business System Engineering">Business System Engineering</option>
             </select>
             <input type="text" id="major-search-input" oninput="renderMajorModalList()" placeholder="Search code or title..." style="flex: 1; min-width: 160px;">
@@ -1081,137 +1127,229 @@
 
 <script>
 
-    // --- DATA: UIU CSE STANDARD CURRICULUM ---
+    // --- DATA: UIU CSE STANDARD CURRICULUM (Synced from https://cse.uiu.ac.bd/ug-program/course-plan/ — 141.0 Credits) ---
     const uiuCurriculum = {
         "1st Trimester": [
-            { code: "ENG 1011", title: "English I", cr: 3.0 },
-            { code: "BDS 1201", title: "History of the Emergence of Bangladesh", cr: 2.0 },
-            { code: "CSE 1110", title: "Introduction to Computer Systems", cr: 1.0 },
-            { code: "MATH 1151", title: "Fundamental Calculus", cr: 3.0 }
+            { code: "ENG 1011", title: "English I", cr: 3.0, prereq: "" },
+            { code: "BDS 1201", title: "History of the Emergence of Bangladesh", cr: 2.0, prereq: "" },
+            { code: "CSE 1110", title: "Introduction to Computer Systems", cr: 1.0, prereq: "" },
+            { code: "MATH 1151", title: "Fundamental Calculus", cr: 3.0, prereq: "" }
         ],
         "2nd Trimester": [
-            { code: "ENG 1013", title: "English II", cr: 3.0 },
-            { code: "CSE 1111", title: "Structured Programming Language", cr: 3.0 },
-            { code: "CSE 1112", title: "Structured Programming Language Laboratory", cr: 1.0 },
-            { code: "CSE 2213", title: "Discrete Mathematics", cr: 3.0 }
+            { code: "ENG 1013", title: "English II", cr: 3.0, prereq: "ENG 1011" },
+            { code: "CSE 1111", title: "Structured Programming Language", cr: 3.0, prereq: "CSE 1110" },
+            { code: "CSE 1112", title: "Structured Programming Language Laboratory", cr: 1.0, prereq: "CSE 1110" },
+            { code: "CSE 2213", title: "Discrete Mathematics", cr: 3.0, prereq: "" }
         ],
         "3rd Trimester": [
-            { code: "MATH 2183", title: "Calculus and Linear Algebra", cr: 3.0 },
-            { code: "PHY 2105", title: "Physics", cr: 3.0 },
-            { code: "PHY 2106", title: "Physics Lab", cr: 1.0 },
-            { code: "CSE 2215", title: "Data Structure and Algorithms I", cr: 3.0 },
-            { code: "CSE 2216", title: "Data Structure and Algorithms I Laboratory", cr: 1.0 }
+            { code: "MATH 2183", title: "Calculus and Linear Algebra", cr: 3.0, prereq: "MATH 1151" },
+            { code: "PHY 2105", title: "Physics", cr: 3.0, prereq: "" },
+            { code: "PHY 2106", title: "Physics Laboratory", cr: 1.0, prereq: "" },
+            { code: "CSE 2215", title: "Data Structure and Algorithms I", cr: 3.0, prereq: "CSE 1111" },
+            { code: "CSE 2216", title: "Data Structure and Algorithms I Laboratory", cr: 1.0, prereq: "CSE 1112" }
         ],
         "4th Trimester": [
-            { code: "MATH 2201", title: "Coordinate Geometry and Vector Analysis", cr: 3.0 },
-            { code: "CSE 1325", title: "Digital Logic Design", cr: 3.0 },
-            { code: "CSE 1326", title: "Digital Logic Design Lab", cr: 1.0 },
-            { code: "CSE 1115", title: "Object Oriented Programming", cr: 3.0 },
-            { code: "CSE 1116", title: "Object Oriented Programming Lab", cr: 1.0 }
+            { code: "MATH 2201", title: "Coordinate Geometry and Vector Analysis", cr: 3.0, prereq: "MATH 1151" },
+            { code: "CSE 1325", title: "Digital Logic Design", cr: 3.0, prereq: "" },
+            { code: "CSE 1326", title: "Digital Logic Design Laboratory", cr: 1.0, prereq: "" },
+            { code: "CSE 1115", title: "Object Oriented Programming", cr: 3.0, prereq: "CSE 2215" },
+            { code: "CSE 1116", title: "Object Oriented Programming Laboratory", cr: 1.0, prereq: "CSE 2216" }
         ],
         "5th Trimester": [
-            { code: "MATH 2205", title: "Probability and Statistics", cr: 3.0 },
-            { code: "SOC 2101", title: "Society, Technology and Engineering Ethics", cr: 3.0 },
-            { code: "CSE 2217", title: "Data Structure and Algorithms II", cr: 3.0 },
-            { code: "CSE 2218", title: "Data Structure and Algorithms II Laboratory", cr: 1.0 },
-            { code: "EEE 2113", title: "Electrical Circuits", cr: 3.0 }
+            { code: "MATH 2205", title: "Probability and Statistics", cr: 3.0, prereq: "MATH 1151" },
+            { code: "SOC 2101", title: "Society, Environment and Engineering Ethics", cr: 3.0, prereq: "" },
+            { code: "CSE 2217", title: "Data Structure and Algorithms II", cr: 3.0, prereq: "CSE 2215" },
+            { code: "CSE 2218", title: "Data Structure and Algorithms II Laboratory", cr: 1.0, prereq: "CSE 2216" },
+            { code: "EEE 2113", title: "Electrical Circuits", cr: 3.0, prereq: "" }
         ],
         "6th Trimester": [
-            { code: "CSE 3521", title: "Database Management Systems", cr: 3.0 },
-            { code: "CSE 3522", title: "Database Management Systems Lab", cr: 1.0 },
-            { code: "EEE 2123", title: "Electronics", cr: 3.0 },
-            { code: "EEE 2124", title: "Electronics Lab", cr: 1.0 },
-            { code: "CSE 4165", title: "Web Programming", cr: 3.0 }
+            { code: "CSE 3521", title: "Database Management Systems", cr: 3.0, prereq: "CSE 2215" },
+            { code: "CSE 3522", title: "Database Management Systems Laboratory", cr: 1.0, prereq: "CSE 2216" },
+            { code: "CSE 4165", title: "Web Programming", cr: 3.0, prereq: "CSE 1115, CSE 1116" },
+            { code: "EEE 2123", title: "Electronics", cr: 3.0, prereq: "EEE 2113" },
+            { code: "EEE 2124", title: "Electronics Laboratory", cr: 1.0, prereq: "" }
         ],
         "7th Trimester": [
-            { code: "CSE 3313", title: "Computer Architecture", cr: 3.0 },
-            { code: "CSE 2118", title: "Advanced Object Oriented Programming Lab", cr: 1.0 },
-            { code: "BIO 3105", title: "Biology for Engineers", cr: 3.0 },
-            { code: "CSE 3411", title: "System Analysis and Design", cr: 3.0 },
-            { code: "CSE 3412", title: "System Analysis and Design Lab", cr: 1.0 }
+            { code: "CSE 3313", title: "Computer Architecture", cr: 3.0, prereq: "CSE 1325" },
+            { code: "CSE 2118", title: "Advanced Object Oriented Programming Laboratory", cr: 1.0, prereq: "CSE 1116" },
+            { code: "BIO 3105", title: "Biology for Engineers", cr: 3.0, prereq: "" },
+            { code: "CSE 3411", title: "System Analysis and Design", cr: 3.0, prereq: "CSE 3521" },
+            { code: "CSE 3412", title: "System Analysis and Design Laboratory", cr: 1.0, prereq: "CSE 3522" }
         ],
         "8th Trimester": [
-            { code: "CSE 4325", title: "Microprocessors and Microcontrollers", cr: 3.0 },
-            { code: "CSE 4326", title: "Microprocessors and Microcontrollers Lab", cr: 1.0 },
-            { code: "CSE 3421", title: "Software Engineering", cr: 3.0 },
-            { code: "CSE 3422", title: "Software Engineering Lab", cr: 1.0 },
-            { code: "CSE 3811", title: "Artificial Intelligence", cr: 3.0 },
-            { code: "CSE 3812", title: "Artificial Intelligence Lab", cr: 1.0 }
+            { code: "CSE 4325", title: "Microprocessors and Microcontrollers", cr: 3.0, prereq: "CSE 3313" },
+            { code: "CSE 4326", title: "Microprocessors and Microcontrollers Laboratory", cr: 1.0, prereq: "EEE 2124" },
+            { code: "CSE 3421", title: "Software Engineering", cr: 3.0, prereq: "CSE 3411" },
+            { code: "CSE 3422", title: "Software Engineering Laboratory", cr: 1.0, prereq: "CSE 3412" },
+            { code: "CSE 3811", title: "Artificial Intelligence", cr: 3.0, prereq: "MATH 2205, CSE 2217" },
+            { code: "CSE 3812", title: "Artificial Intelligence Laboratory", cr: 1.0, prereq: "MATH 2205, CSE 2218" }
         ],
         "9th Trimester": [
-            { code: "CSE 2233", title: "Theory of Computation", cr: 3.0 },
-            { code: "GED OPT1", title: "General Education Optional-I", cr: 3.0 },
-            { code: "PMG 4101", title: "Project Management", cr: 3.0 },
-            { code: "CSE 3711", title: "Computer Networks", cr: 3.0 },
-            { code: "CSE 3712", title: "Computer Networks Lab", cr: 1.0 }
+            { code: "CSE 2233", title: "Theory of Computation", cr: 3.0, prereq: "" },
+            { code: "PMG 4101", title: "Project Management", cr: 3.0, prereq: "CSE 3411" },
+            { code: "CSE 3711", title: "Computer Networks", cr: 3.0, prereq: "CSE 2217" },
+            { code: "CSE 3712", title: "Computer Networks Laboratory", cr: 1.0, prereq: "" },
+            { code: "CSE 4889", title: "Machine Learning", cr: 3.0, prereq: "CSE 3811, CSE 3812, MATH 2183" }
         ],
         "10th Trimester": [
-            { code: "GED OPT2", title: "General Education Optional-II", cr: 3.0 },
-            { code: "CSE 4000A", title: "Final Year Design Project - I", cr: 2.0 },
-            { code: "Elective I", title: "Major Elective", cr: 3.0 },
-            { code: "CSE 4509", title: "Operating Systems", cr: 3.0 },
-            { code: "CSE 4510", title: "Operating Systems Laboratory", cr: 1.0 }
+            { code: "CSE 4000A", title: "Final Year Design Project - I", cr: 2.0, prereq: "" },
+            { code: "Elective I", title: "Elective – I", cr: 3.0, prereq: "" },
+            { code: "CSE 4509", title: "Operating Systems", cr: 3.0, prereq: "CSE 2217, CSE 3313" },
+            { code: "CSE 4510", title: "Operating Systems Laboratory", cr: 1.0, prereq: "CSE 2218" },
+            { code: "GED OPT1", title: "General Education Optional-I", cr: 3.0, prereq: "" }
         ],
         "11th Trimester": [
-            { code: "GED OPT3", title: "General Education Optional-III", cr: 3.0 },
-            { code: "Elective II", title: "Major Elective", cr: 3.0 },
-            { code: "Elective III", title: "Major Elective", cr: 3.0 },
-            { code: "CSE 4000B", title: "Final Year Design Project - II", cr: 2.0 },
-            { code: "CSE 4531", title: "Computer Security", cr: 3.0 }
+            { code: "CSE 4000B", title: "Final Year Design Project - II", cr: 2.0, prereq: "CSE 4000A" },
+            { code: "Elective II", title: "Elective – II", cr: 3.0, prereq: "" },
+            { code: "Elective III", title: "Elective – III", cr: 3.0, prereq: "" },
+            { code: "CSE 4531", title: "Computer Security", cr: 3.0, prereq: "CSE 3711, CSE 4509" },
+            { code: "GED OPT2", title: "General Education Optional-II", cr: 3.0, prereq: "" }
         ],
         "12th Trimester": [
-            { code: "CSE 4000C", title: "Final Year Design Project - III", cr: 2.0 },
-            { code: "EEE 4261", title: "Green Computing", cr: 3.0 },
-            { code: "Elective IV", title: "Major Elective", cr: 3.0 },
-            { code: "Elective V", title: "Major Elective", cr: 3.0 }
+            { code: "CSE 4000C", title: "Final Year Design Project - III", cr: 2.0, prereq: "CSE 4000A, CSE 4000B" },
+            { code: "Elective IV", title: "Elective – IV", cr: 3.0, prereq: "" },
+            { code: "Elective V", title: "Elective – V", cr: 3.0, prereq: "" },
+            { code: "EEE 4261", title: "Green Computing", cr: 3.0, prereq: "" },
+            { code: "GED OPT3", title: "General Education Optional-III", cr: 3.0, prereq: "" }
         ]
     };
 
-    // --- DATA: GENERAL EDUCATION COURSES ---
-    const generalEducation = [
-        { code: "GED 1005", title: "AI Literacy and Prompt Engineering", cr: 3.0, prereq: "None", examDay: 1, examSlot: "T1" },
-        { code: "ECO 4101", title: "Economics", cr: 3.0, prereq: "None", examDay: 6, examSlot: "T1" },
-        { code: "ACT 2111", title: "Financial and Managerial Accounting", cr: 3.0, prereq: "None", examDay: 2, examSlot: "T3" },
-        { code: "TEC 2499", title: "Technology Entrepreneurship", cr: 3.0, prereq: "None", examDay: 3, examSlot: "T2" }
+    // --- DATA: GENERAL EDUCATION COURSES (Compulsory 8 Cr + Optional 14 courses / Any 3 = 9 Cr) ---
+    const uiuGedCompulsory = [
+        { code: "SOC 2101", title: "Society, Environment and Engineering Ethics", cr: 3.0, trimester: "5th Trimester" },
+        { code: "PMG 4101", title: "Project Management", cr: 3.0, trimester: "9th Trimester" },
+        { code: "BDS 1201", title: "History of the Emergence of Bangladesh", cr: 2.0, trimester: "1st Trimester" }
     ];
 
-    // --- DATA: ELECTIVE TRACKS (MAJORS) ---
+    const generalEducation = [
+        { code: "ECO 4101", title: "Economics", cr: 3.0, prereq: "None", examDay: 6, examSlot: "T1" },
+        { code: "SOC 4101", title: "Introduction to Sociology", cr: 3.0, prereq: "None" },
+        { code: "ACT 2111", title: "Financial and Managerial Accounting", cr: 3.0, prereq: "None", examDay: 2, examSlot: "T3" },
+        { code: "IPE 3401", title: "Industrial and Operational Management", cr: 3.0, prereq: "None" },
+        { code: "GED 4003", title: "Technology Entrepreneurship", cr: 3.0, prereq: "None", equiv: "TEC 2499", examDay: 3, examSlot: "T2" },
+        { code: "PSY 2101", title: "Psychology", cr: 3.0, prereq: "None" },
+        { code: "BDS 2201", title: "Bangladesh Studies", cr: 3.0, prereq: "None" },
+        { code: "BAN 2501", title: "Bangla", cr: 3.0, prereq: "None" },
+        { code: "SOC 4301", title: "Introduction to Anthropology", cr: 3.0, prereq: "None" },
+        { code: "FLN 1101", title: "Introduction to a Foreign Language", cr: 3.0, prereq: "None" },
+        { code: "SWL 4101", title: "Software and Law", cr: 3.0, prereq: "None" },
+        { code: "BHV 2101", title: "Introduction to Behavioral Science", cr: 3.0, prereq: "None" },
+        { code: "URC 1101", title: "Life Skill for Success", cr: 3.0, prereq: "None" },
+        { code: "GED 1005", title: "AI Literacy and Prompt Engineering", cr: 3.0, prereq: "None", examDay: 1, examSlot: "T1" }
+    ];
+
+    // --- DATA: ELECTIVE TRACKS (MAJORS — Official 5 Tracks) ---
     const electiveTracks = {
         "Network and Cyber Security": [
+            { code: "CSE 4121", title: "Security Monitoring", cr: 3.0 },
+            { code: "CSE 4759", title: "Wireless and Cellular Communication", cr: 3.0 },
+            { code: "CSE 4123", title: "Software and Application Security", cr: 3.0 },
             { code: "CSE 4125", title: "Ethical Hacking and Network Defense", cr: 3.0, prereq: "CSE 4531", examDay: 1, examSlot: "T3" },
-            { code: "CSE 4777", title: "Network Security", cr: 3.0, prereq: "CSE 4531", examDay: 3, examSlot: "T3" }
+            { code: "CSE 4127", title: "Cloud Security", cr: 3.0 },
+            { code: "CSE 4129", title: "Digital Forensics", cr: 3.0 },
+            { code: "CSE 4131", title: "Internet of Things (IoT) Security", cr: 3.0 },
+            { code: "CSE 3715", title: "Data Communication", cr: 3.0 },
+            { code: "CSE 4199", title: "Special Topics", cr: 3.0 },
+            { code: "CSE 4793", title: "Advanced Network Services and Management", cr: 3.0 },
+            { code: "CSE 4783", title: "Cryptography", cr: 3.0 },
+            { code: "CSE 4777", title: "Network Security", cr: 3.0, prereq: "CSE 4531", examDay: 3, examSlot: "T3" },
+            { code: "CSE 4943", title: "Web Application Security", cr: 3.0 },
+            { code: "CSE 4949", title: "IT Audit: Concepts and Practice", cr: 3.0 },
+            { code: "CSE 3542", title: "Industry Internship", cr: 3.0 }
         ],
         "Software Engineering": [
-            { code: "CSE 4587", title: "Cloud Computing", cr: 3.0, prereq: "CSE 4509, CSE 3711", examDay: 5, examSlot: "T3" },
-            { code: "CSE 4611", title: "Compiler Design", cr: 3.0, prereq: "CSE 2233", examDay: 4, examSlot: "T1" },
-            { code: "CSE 4621", title: "Computer Graphics", cr: 3.0, prereq: "MATH 2201, MATH 2183", examDay: 2, examSlot: "T1" },
-            { code: "CSE 4451", title: "Human Computer Interaction", cr: 3.0, prereq: "Min 70 Credits", examDay: 3, examSlot: "T1" },
             { code: "CSE 4435", title: "Software Architecture", cr: 3.0, prereq: "None", examDay: 4, examSlot: "T2" },
             { code: "CSE 4181", title: "Mobile Application Development", cr: 3.0, prereq: "CSE 4165", examDay: 6, examSlot: "T3" },
+            { code: "CSE 4495", title: "Software Testing and Quality Assurance", cr: 3.0, prereq: "CSE 3421", examDay: 7, examSlot: "T3" },
+            { code: "CSE 4587", title: "Cloud Computing", cr: 3.0, prereq: "CSE 4509, CSE 3711", examDay: 5, examSlot: "T3" },
+            { code: "CSE 4567", title: "Advanced Database Management Systems", cr: 3.0 },
+            { code: "CSE 4413", title: "Virtual Reality/Augmented Reality System Design", cr: 3.0 },
+            { code: "CSE 4611", title: "Compiler Design", cr: 3.0, prereq: "CSE 2233", examDay: 4, examSlot: "T1" },
+            { code: "CSE 4123", title: "Software and Application Security", cr: 3.0 },
             { code: "CSE 4945", title: "UI: Concepts and Design", cr: 3.0, prereq: "None", examDay: 1, examSlot: "T2" },
-            { code: "CSE 4495", title: "Software Testing and Quality Assurance", cr: 3.0, prereq: "CSE 3421", examDay: 7, examSlot: "T3" }
+            { code: "CSE 4871", title: "Data Analytics", cr: 3.0 },
+            { code: "CSE 4299", title: "Special Topics", cr: 3.0 },
+            { code: "CSE 4133", title: "Business Intelligence", cr: 3.0, prereq: "CSE 3411", examDay: 6, examSlot: "T3" },
+            { code: "CSE 4451", title: "Human Computer Interaction", cr: 3.0, prereq: "Min 70 Credits", examDay: 3, examSlot: "T1" },
+            { code: "CSE 4485", title: "Game Design and Development", cr: 3.0 },
+            { code: "CSE 4519", title: "Distributed Systems", cr: 3.0 },
+            { code: "CSE 4523", title: "Simulation and Modeling", cr: 3.0 },
+            { code: "CSE 4621", title: "Computer Graphics", cr: 3.0, prereq: "MATH 2201, MATH 2183", examDay: 2, examSlot: "T1" },
+            { code: "CSE 4601", title: "Mathematical Analysis for Computer Science", cr: 3.0 },
+            { code: "CSE 4633", title: "Basic Graph Theory", cr: 3.0 },
+            { code: "CSE 4655", title: "Algorithm Engineering", cr: 3.0 },
+            { code: "CSE 4547", title: "Multimedia Systems Design", cr: 3.0 },
+            { code: "CSE 4613", title: "Computational Geometry", cr: 3.0 },
+            { code: "CSE 4949", title: "IT Audit: Concepts and Practice", cr: 3.0 },
+            { code: "CSE 3542", title: "Industry Internship", cr: 3.0 }
         ],
-        "Embedded System and Robotics / Hardware": [
-            { code: "CSE 4327", title: "VLSI Design", cr: 3.0, prereq: "CSE 4325", examDay: 4, examSlot: "T1" },
-            { code: "CSE 4399", title: "Embedded Machine Learning (Special Topics)", cr: 3.0, prereq: "CSE 1111, CSE 4325", examDay: 7, examSlot: "T2" }
-        ],
-        "AI and Data Science": [
-            { code: "CSE 4889", title: "Machine Learning", cr: 3.0, prereq: "CSE 3811, CSE 3812, MATH 2183", examDay: 1, examSlot: "T3" },
-            { code: "CSE 4891", title: "Data Mining", cr: 3.0, prereq: "CSE 4889", examDay: 7, examSlot: "T1" },
-            { code: "CSE 4817", title: "Big Data Analytics", cr: 3.0, prereq: "CSE 4889", examDay: 5, examSlot: "T3" },
-            { code: "CSE 4883", title: "Digital Image Processing", cr: 3.0, prereq: "CSE 4889", examDay: 4, examSlot: "T1" },
-            { code: "CSE 4811", title: "Natural Language Processing", cr: 3.0, prereq: "CSE 4889", examDay: 4, examSlot: "T1" },
+        "Embedded Systems, Robotics, and AI": [
+            { code: "CSE 4379", title: "Real-time Embedded Systems", cr: 3.0, equiv: "EEE 4513" },
+            { code: "CSE 4337", title: "Robotics", cr: 3.0, equiv: "EEE 4515" },
+            { code: "CSE 4399", title: "Special Topics (Embedded Machine Learning)", cr: 3.0, prereq: "CSE 1111, CSE 4325", equiv: "EEE 4519", examDay: 7, examSlot: "T2" },
+            { code: "CSE 4327", title: "VLSI Design", cr: 3.0, prereq: "CSE 4325", equiv: "EEE 4121", examDay: 4, examSlot: "T1" },
+            { code: "CSE 4853", title: "Internet of Things (IoT)", cr: 3.0, equiv: "EEE 4523" },
+            { code: "CSE 4819", title: "AI for Autonomous Systems", cr: 3.0 },
             { code: "CSE 4813", title: "Deep Learning", cr: 3.0, prereq: "CSE 4889", examDay: 1, examSlot: "T3" },
-            { code: "CSE 4893", title: "Introduction to Bioinformatics", cr: 3.0, prereq: "CSE 4889", examDay: 4, examSlot: "T3" }
+            { code: "CSE 4815", title: "Large Language Model and Generative AI", cr: 3.0 },
+            { code: "CSE 4329", title: "Digital System Design", cr: 3.0 },
+            { code: "CSE 4397", title: "Interfacing", cr: 3.0 },
+            { code: "CSE 3542", title: "Industry Internship", cr: 3.0 }
         ],
         "Business System Engineering": [
-            { code: "CSE 4451", title: "Human Computer Interaction", cr: 3.0, prereq: "Min 70 Credits", examDay: 3, examSlot: "T1" },
-            { code: "CSE 4891", title: "Data Mining", cr: 3.0, prereq: "CSE 3811", examDay: 7, examSlot: "T1" },
+            { code: "CSE 4133", title: "Business Intelligence", cr: 3.0, prereq: "CSE 3411", examDay: 6, examSlot: "T3" },
+            { code: "CSE 4891", title: "Data Mining", cr: 3.0, prereq: "CSE 4889", examDay: 7, examSlot: "T1" },
+            { code: "CSE 4871", title: "Data Analytics", cr: 3.0 },
+            { code: "CSE 4823", title: "Data Driven Decision Making", cr: 3.0 },
             { code: "CSE 4817", title: "Big Data Analytics", cr: 3.0, prereq: "CSE 4889", examDay: 5, examSlot: "T3" },
+            { code: "CSE 4821", title: "Digital Marketing", cr: 3.0, equiv: "MKT 4313" },
             { code: "CSE 4945", title: "UI: Concepts and Design", cr: 3.0, prereq: "None", examDay: 1, examSlot: "T2" },
-            { code: "CSE 4133", title: "Business Intelligence", cr: 3.0, prereq: "CSE 3411", examDay: 6, examSlot: "T3" }
+            { code: "CSE 4451", title: "Human Computer Interaction", cr: 3.0, prereq: "Min 70 Credits", examDay: 3, examSlot: "T1" },
+            { code: "CSE 4941", title: "Enterprise Systems: Concepts and Practice", cr: 3.0 },
+            { code: "CSE 4765", title: "Electronic Commerce", cr: 3.0, equiv: "CSE 4463" },
+            { code: "CSE 4949", title: "IT Audit: Concepts and Practice", cr: 3.0 },
+            { code: "CSE 4499", title: "Special Topics", cr: 3.0 },
+            { code: "CSE 3542", title: "Industry Internship", cr: 3.0 }
+        ],
+        "AI and Data Science": [
+            { code: "CSE 4811", title: "Natural Language Processing", cr: 3.0, prereq: "CSE 4889", examDay: 4, examSlot: "T1" },
+            { code: "CSE 4813", title: "Deep Learning", cr: 3.0, prereq: "CSE 4889", examDay: 1, examSlot: "T3" },
+            { code: "CSE 4815", title: "Large Language Model and Generative AI", cr: 3.0 },
+            { code: "CSE 4893", title: "Introduction to Bioinformatics", cr: 3.0, prereq: "CSE 4889", examDay: 4, examSlot: "T3" },
+            { code: "CSE 4883", title: "Digital Image Processing", cr: 3.0, prereq: "CSE 4889", examDay: 4, examSlot: "T1" },
+            { code: "CSE 4819", title: "AI for Autonomous Systems", cr: 3.0 },
+            { code: "CSE 4891", title: "Data Mining", cr: 3.0, prereq: "CSE 4889", examDay: 7, examSlot: "T1" },
+            { code: "CSE 4871", title: "Data Analytics", cr: 3.0 },
+            { code: "CSE 4817", title: "Big Data Analytics", cr: 3.0, prereq: "CSE 4889", examDay: 5, examSlot: "T3" },
+            { code: "CSE 4825", title: "Speech Processing and Recognition", cr: 3.0 },
+            { code: "CSE 4949", title: "IT Audit: Concepts and Practice", cr: 3.0 },
+            { code: "CSE 4599", title: "Special Topics", cr: 3.0 },
+            { code: "CSE 3542", title: "Industry Internship", cr: 3.0 }
         ]
     };
+
+    // --- DATA: OFFICIAL SUMMARY OF COURSES & COURSE EQUIVALENCE ---
+    const uiuCourseGroupsSummary = [
+        { group: "(A) Language", theory: "6.0", lab: "–", fydp: "–", total: "6.0" },
+        { group: "(B) General Education", theory: "17.0", lab: "–", fydp: "–", total: "17.0" },
+        { group: "(C) Basic Sciences", theory: "6.0", lab: "1.0", fydp: "–", total: "7.0" },
+        { group: "(D) Mathematics", theory: "12.0", lab: "–", fydp: "–", total: "12.0" },
+        { group: "(E) Other Engineering", theory: "9.0", lab: "1.0", fydp: "–", total: "10.0" },
+        { group: "(F) Core/Compulsory Courses", theory: "54.0", lab: "14.0", fydp: "–", total: "68.0" },
+        { group: "(G) Elective Courses", theory: "15.0", lab: "–", fydp: "–", total: "15.0" },
+        { group: "(vi) Final Year Design Project", theory: "–", lab: "–", fydp: "6.0", total: "6.0" }
+    ];
+
+    const uiuCourseEquivalences = [
+        { mainCode: "CSE 4853", mainTitle: "Internet of Things", cr: "3.0", eqCode: "EEE 4523", eqTitle: "Internet of Things - I" },
+        { mainCode: "CSE 4379", mainTitle: "Real-time Embedded Systems", cr: "3.0", eqCode: "EEE 4513", eqTitle: "Real Time Embedded System Design" },
+        { mainCode: "CSE 4337", mainTitle: "Robotics", cr: "3.0", eqCode: "EEE 4515", eqTitle: "Industrial Automation and Robotics" },
+        { mainCode: "CSE 4327", mainTitle: "VLSI Design", cr: "3.0", eqCode: "EEE 4121", eqTitle: "VLSI Design" },
+        { mainCode: "CSE 4399", mainTitle: "Special Topics on Embedded System and Robotics", cr: "3.0", eqCode: "EEE 4519", eqTitle: "Special Topics on Embedded System and Robotics" },
+        { mainCode: "CSE 4821", mainTitle: "Digital Marketing", cr: "3.0", eqCode: "MKT 4313", eqTitle: "Digital Marketing" },
+        { mainCode: "CSE 4765", mainTitle: "Electronic Commerce", cr: "3.0", eqCode: "CSE 4463", eqTitle: "Electronic Business" },
+        { mainCode: "GED 4003", mainTitle: "Technology Entrepreneurship", cr: "3.0", eqCode: "TEC 2499", eqTitle: "Technology Entrepreneurship" }
+    ];
 
     // --- DATA: FALL 2026 ROUTINE MAPPING ---
     const rawRoutine = [
@@ -2438,7 +2576,7 @@ window.uiuFallOfferings = uiuFallOfferings;
         } else if (currentCourseSearchFilter === 'LAB') {
             filtered = filtered.filter(c => c.type === 'Lab');
         } else if (currentCourseSearchFilter === 'GED') {
-            filtered = filtered.filter(c => /^(BDS|ECO|ENG|SOC|PSY|HUM|GED|BSC|MSC|ACT|BAN)/i.test(c.code) || (typeof uiuGenEdCatalog !== 'undefined' && uiuGenEdCatalog.some(g => g.code === c.code)));
+            filtered = filtered.filter(c => /^(BDS|ECO|ENG|SOC|PSY|HUM|GED|BSC|MSC|ACT|BAN|IPE|TEC|FLN|SWL|BHV|URC|PMG)/i.test(c.code) || (typeof uiuGenEdCatalog !== 'undefined' && uiuGenEdCatalog.some(g => g.code === c.code)));
         } else if (currentCourseSearchFilter === 'ELECTIVE') {
             filtered = filtered.filter(c => typeof electiveTracks !== 'undefined' && Object.values(electiveTracks).some(arr => arr.some(el => el.code === c.code)));
         } else if (currentCourseSearchFilter === 'FYDP') {
@@ -2584,16 +2722,26 @@ window.uiuFallOfferings = uiuFallOfferings;
 
     // --- GENERAL EDUCATION & FYDP MODALS ---
     const uiuGenEdCatalog = [
+        { code: "ECO 4101", title: "Economics", cr: 3.0 },
+        { code: "ACT 2111", title: "Financial and Managerial Accounting", cr: 3.0 },
+        { code: "IPE 3401", title: "Industrial and Operational Management", cr: 3.0 },
         { code: "GED 1005", title: "AI Literacy and Prompt Engineering", cr: 3.0 },
+        { code: "TEC 2499", title: "Technology Entrepreneurship (Equiv: GED 4003)", cr: 3.0 },
+        { code: "SOC 4101", title: "Introduction to Sociology", cr: 3.0 },
+        { code: "PSY 2101", title: "Psychology", cr: 3.0 },
+        { code: "BDS 2201", title: "Bangladesh Studies", cr: 3.0 },
+        { code: "BAN 2501", title: "Bangla", cr: 3.0 },
+        { code: "SOC 4301", title: "Introduction to Anthropology", cr: 3.0 },
+        { code: "FLN 1101", title: "Introduction to a Foreign Language", cr: 3.0 },
+        { code: "SWL 4101", title: "Software and Law", cr: 3.0 },
+        { code: "BHV 2101", title: "Introduction to Behavioral Science", cr: 3.0 },
+        { code: "URC 1101", title: "Life Skill for Success", cr: 3.0 },
+        { code: "SOC 2101", title: "Society, Environment and Engineering Ethics", cr: 3.0 },
+        { code: "PMG 4101", title: "Project Management", cr: 3.0 },
         { code: "BDS 1201", title: "History of the Emergence of Bangladesh", cr: 2.0 },
         { code: "BIO 3105", title: "Biology for Engineers", cr: 3.0 },
-        { code: "ECO 4101", title: "Economics", cr: 3.0 },
-        { code: "SOC 2101", title: "Society, Environment and Engineering Ethics", cr: 3.0 },
         { code: "ENG 1011", title: "English I", cr: 3.0 },
-        { code: "ENG 1013", title: "English II", cr: 3.0 },
-        { code: "IPE 3401", title: "Industrial and Operational Management", cr: 3.0 },
-        { code: "ACT 2111", title: "Financial and Managerial Accounting", cr: 3.0 },
-        { code: "TEC 2499", title: "Technology Entrepreneurship", cr: 3.0 }
+        { code: "ENG 1013", title: "English II", cr: 3.0 }
     ];
 
     const uiuFydpCatalog = [
@@ -4973,16 +5121,77 @@ window.uiuFallOfferings = uiuFallOfferings;
     }
 
     // --- PLANNER LOGIC ---
+    let plannerSectionFilter = 'ALL';
+
+    function setPlannerSectionFilter(group, btnEl) {
+        plannerSectionFilter = group || 'ALL';
+        document.querySelectorAll('.planner-filter-pills .search-modal-filter-pill').forEach(btn => btn.classList.remove('active'));
+        if (btnEl) btnEl.classList.add('active');
+        filterCoursePlanner();
+    }
+
+    function filterCoursePlanner() {
+        const input = document.getElementById('plannerFilterInput');
+        const q = (input ? input.value : '').trim().toLowerCase();
+        const blocks = document.querySelectorAll('#planner-section .planner-section-block');
+
+        blocks.forEach(block => {
+            const grp = block.getAttribute('data-planner-group');
+            const matchesGroup = plannerSectionFilter === 'ALL' || plannerSectionFilter === grp;
+            if (!matchesGroup) {
+                block.classList.add('is-hidden-section');
+                return;
+            }
+            block.classList.remove('is-hidden-section');
+
+            const cards = block.querySelectorAll('.tri-card');
+            cards.forEach(card => {
+                const items = card.querySelectorAll('.tri-course-item');
+                if (!q) {
+                    card.classList.remove('is-filtered-out');
+                    items.forEach(it => it.classList.remove('is-filtered-out'));
+                    return;
+                }
+                if (items.length === 0) {
+                    const textMatch = card.textContent.toLowerCase().includes(q);
+                    card.classList.toggle('is-filtered-out', !textMatch);
+                    return;
+                }
+                const headerEl = card.querySelector('.tri-header');
+                const headerMatch = headerEl && headerEl.textContent.toLowerCase().includes(q);
+                let anyItemVisible = false;
+                items.forEach(it => {
+                    const itemMatch = headerMatch || it.textContent.toLowerCase().includes(q);
+                    it.classList.toggle('is-filtered-out', !itemMatch);
+                    if (itemMatch) anyItemVisible = true;
+                });
+                card.classList.toggle('is-filtered-out', !anyItemVisible);
+            });
+        });
+
+        if (typeof window.uiuRefreshScrollAnimations === 'function') {
+            window.uiuRefreshScrollAnimations();
+        }
+    }
+
     function initPlanner() {
         const select = document.getElementById('cgpaPlannerSelect');
         const corePlannerGrid = document.getElementById('plannerGrid');
         const gedGrid = document.getElementById('gedGrid');
         const electiveGrid = document.getElementById('electiveGrid');
-        
+        const summaryGrid = document.getElementById('plannerSummaryGrid');
+        const fallOfferings = Array.isArray(window.uiuFallOfferings) ? window.uiuFallOfferings : [];
+        const offeringCountFor = (code, equivCode) => {
+            const direct = fallOfferings.filter(o => o.code === code).length;
+            if (direct > 0 || !equivCode) return direct;
+            return fallOfferings.filter(o => o.code === equivCode).length;
+        };
+
         if (select) select.innerHTML = '<option value="">-- Select a Trimester to Load --</option>';
         if (corePlannerGrid) corePlannerGrid.innerHTML = '';
         if (gedGrid) gedGrid.innerHTML = '';
         if (electiveGrid) electiveGrid.innerHTML = '';
+        if (summaryGrid) summaryGrid.innerHTML = '';
 
         Object.keys(uiuCurriculum).forEach(triName => {
             if (select) {
@@ -4994,65 +5203,117 @@ window.uiuFallOfferings = uiuFallOfferings;
 
             const card = document.createElement('div');
             card.className = 'tri-card';
-            
+
+            let triCredits = 0;
             let courseListHTML = '';
             uiuCurriculum[triName].forEach(c => {
+                triCredits += c.cr;
+                const prereqHTML = c.prereq
+                    ? `<div class="planner-prereq">Prereq: ${escapeHtml(c.prereq)}</div>`
+                    : '';
                 courseListHTML += `
                     <li class="tri-course-item">
-                        <span><strong>${c.code}</strong> ${c.title}</span>
+                        <div>
+                            <strong>${escapeHtml(c.code)}</strong> ${escapeHtml(c.title)}
+                            ${prereqHTML}
+                        </div>
                         <span class="badge-credit">${c.cr.toFixed(1)} Cr</span>
                     </li>`;
             });
 
             card.innerHTML = `
                 <div class="tri-header">
-                    <span>${triName}</span>
+                    <span>${escapeHtml(triName)}</span>
+                    <span class="badge-credit">${triCredits.toFixed(1)} Cr</span>
                 </div>
                 <ul class="tri-course-list">${courseListHTML}</ul>
             `;
             if (corePlannerGrid) corePlannerGrid.appendChild(card);
         });
 
-        // Render General Education section
+        // Render General Education section (Compulsory 8 Cr + Optional 14 courses)
         if (gedGrid && typeof generalEducation !== 'undefined') {
-            const card = document.createElement('div');
-            card.className = 'tri-card';
-            card.style.gridColumn = "1 / -1";
-            let courseListHTML = '';
-            generalEducation.forEach(c => {
-                courseListHTML += `
-                    <li class="tri-course-item" style="padding: 10px 0;">
-                        <div>
-                            <strong>${c.code}</strong> ${c.title}
-                            <div style="font-size: 0.85em; color: var(--text-muted); margin-top: 3px;">
-                                📅 Exam: Day ${c.examDay}, Slot ${c.examSlot} | 📋 Prereq: ${c.prereq}
+            if (typeof uiuGedCompulsory !== 'undefined') {
+                const compCard = document.createElement('div');
+                compCard.className = 'tri-card';
+                compCard.style.gridColumn = '1 / -1';
+                let compHTML = '';
+                uiuGedCompulsory.forEach(c => {
+                    const secCount = offeringCountFor(c.code);
+                    const offeredBadge = secCount > 0 ? `<span class="planner-offered-pill">${secCount} sec Fall '26</span>` : '';
+                    compHTML += `
+                        <li class="tri-course-item" style="padding: 8px 0;">
+                            <div>
+                                <strong>${escapeHtml(c.code)}</strong> ${escapeHtml(c.title)}
+                                <div class="planner-prereq planner-tri-submeta">
+                                    <span>Scheduled: ${escapeHtml(c.trimester)}</span>
+                                    ${offeredBadge}
+                                </div>
                             </div>
+                            <span class="badge-credit">${c.cr.toFixed(1)} Cr</span>
+                        </li>`;
+                });
+                compCard.innerHTML = `
+                    <div class="tri-header">
+                        <span>Compulsory GED Courses</span>
+                        <span class="badge-credit">8.0 Cr</span>
+                    </div>
+                    <ul class="tri-course-list">${compHTML}</ul>
+                `;
+                gedGrid.appendChild(compCard);
+            }
+
+            const optCard = document.createElement('div');
+            optCard.className = 'tri-card';
+            optCard.style.gridColumn = '1 / -1';
+            let optHTML = '';
+            generalEducation.forEach(c => {
+                const secCount = offeringCountFor(c.code, c.equiv);
+                const metaParts = [];
+                if (c.equiv) metaParts.push(`<span class="planner-equiv-pill">Equiv: ${escapeHtml(c.equiv)}</span>`);
+                if (c.examDay && c.examSlot) metaParts.push(`<span>Exam: Day ${c.examDay}, ${escapeHtml(c.examSlot)}</span>`);
+                if (secCount > 0) metaParts.push(`<span class="planner-offered-pill">${secCount} sec Fall '26</span>`);
+
+                optHTML += `
+                    <li class="tri-course-item" style="padding: 9px 0;">
+                        <div>
+                            <strong>${escapeHtml(c.code)}</strong> ${escapeHtml(c.title)}
+                            ${metaParts.length ? `<div class="planner-prereq planner-tri-submeta">${metaParts.join('')}</div>` : ''}
                         </div>
                         <span class="badge-credit">${c.cr.toFixed(1)} Cr</span>
                     </li>`;
             });
 
-            card.innerHTML = `
+            optCard.innerHTML = `
                 <div class="tri-header">
-                    <span>General Education Optional Courses (Trimester 9, 10, 11)</span>
+                    <span>Optional GED Courses (Any 3 · Trimester 10, 11, 12)</span>
+                    <span class="badge-credit">9.0 Cr (${generalEducation.length} options)</span>
                 </div>
-                <ul class="tri-course-list">${courseListHTML}</ul>
+                <ul class="tri-course-list">${optHTML}</ul>
             `;
-            gedGrid.appendChild(card);
+            gedGrid.appendChild(optCard);
         }
 
+        // Render all 5 Official Elective Tracks
         Object.keys(electiveTracks).forEach(trackName => {
             const card = document.createElement('div');
             card.className = 'tri-card';
-            
+            const trackCourses = electiveTracks[trackName];
+
             let courseListHTML = '';
-            electiveTracks[trackName].forEach(c => {
-                const prereqInfo = c.prereq ? `<div style="font-size: 0.8em; color: var(--text-muted); margin-top: 2px;">Prereq: ${c.prereq} | Exam: Day ${c.examDay}, ${c.examSlot}</div>` : `<div style="font-size: 0.8em; color: var(--text-muted); margin-top: 2px;">Exam: Day ${c.examDay}, ${c.examSlot}</div>`;
+            trackCourses.forEach(c => {
+                const secCount = offeringCountFor(c.code, c.equiv);
+                const metaParts = [];
+                if (c.prereq) metaParts.push(`<span>Prereq: ${escapeHtml(c.prereq)}</span>`);
+                if (c.examDay && c.examSlot) metaParts.push(`<span>Exam: Day ${c.examDay}, ${escapeHtml(c.examSlot)}</span>`);
+                if (c.equiv) metaParts.push(`<span class="planner-equiv-pill">Equiv: ${escapeHtml(c.equiv)}</span>`);
+                if (secCount > 0) metaParts.push(`<span class="planner-offered-pill">${secCount} sec Fall '26</span>`);
+
                 courseListHTML += `
                     <li class="tri-course-item" style="padding: 8px 0;">
                         <div>
-                            <strong>${c.code}</strong> ${c.title}
-                            ${prereqInfo}
+                            <strong>${escapeHtml(c.code)}</strong> ${escapeHtml(c.title)}
+                            ${metaParts.length ? `<div class="planner-prereq planner-tri-submeta">${metaParts.join('')}</div>` : ''}
                         </div>
                         <span class="badge-credit">${c.cr.toFixed(1)} Cr</span>
                     </li>`;
@@ -5060,12 +5321,85 @@ window.uiuFallOfferings = uiuFallOfferings;
 
             card.innerHTML = `
                 <div class="tri-header">
-                    <span>${trackName}</span>
+                    <span>${escapeHtml(trackName)}</span>
+                    <span class="badge-credit">${trackCourses.length} courses</span>
                 </div>
                 <ul class="tri-course-list">${courseListHTML}</ul>
             `;
             if (electiveGrid) electiveGrid.appendChild(card);
         });
+
+        // Render Summary of Courses & Course Equivalences
+        if (summaryGrid && typeof uiuCourseGroupsSummary !== 'undefined' && typeof uiuCourseEquivalences !== 'undefined') {
+            const summaryCard = document.createElement('div');
+            summaryCard.className = 'tri-card';
+            const groupRowsHTML = uiuCourseGroupsSummary.map(row => `
+                <tr>
+                    <td><strong>${escapeHtml(row.group)}</strong></td>
+                    <td style="text-align:right; font-family: var(--font-mono);">${escapeHtml(row.theory)}</td>
+                    <td style="text-align:right; font-family: var(--font-mono);">${escapeHtml(row.lab)}</td>
+                    <td style="text-align:right; font-family: var(--font-mono);">${escapeHtml(row.fydp)}</td>
+                    <td style="text-align:right; font-family: var(--font-mono); font-weight:700;">${escapeHtml(row.total)}</td>
+                </tr>`).join('');
+
+            summaryCard.innerHTML = `
+                <div class="tri-header">
+                    <span>Summary of Courses</span>
+                    <span class="badge-credit">141.0 Cr Total</span>
+                </div>
+                <div class="table-scroll">
+                    <table style="width:100%; border-collapse:collapse; font-size:0.82rem;">
+                        <thead>
+                            <tr>
+                                <th style="text-align:left;">Course Group</th>
+                                <th style="text-align:right;">Theory</th>
+                                <th style="text-align:right;">Lab</th>
+                                <th style="text-align:right;">FYDP</th>
+                                <th style="text-align:right;">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${groupRowsHTML}
+                            <tr style="border-top: 2px solid var(--border-strong);">
+                                <td><strong>Total</strong></td>
+                                <td style="text-align:right; font-family: var(--font-mono); font-weight:700;">119.0</td>
+                                <td style="text-align:right; font-family: var(--font-mono); font-weight:700;">16.0</td>
+                                <td style="text-align:right; font-family: var(--font-mono); font-weight:700;">6.0</td>
+                                <td style="text-align:right; font-family: var(--font-mono); font-weight:700; color: var(--primary-color);">141.0</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>`;
+            summaryGrid.appendChild(summaryCard);
+
+            const eqCard = document.createElement('div');
+            eqCard.className = 'tri-card';
+            const eqRowsHTML = uiuCourseEquivalences.map(eq => `
+                <tr>
+                    <td><strong>${escapeHtml(eq.mainCode)}</strong><div class="planner-prereq">${escapeHtml(eq.mainTitle)}</div></td>
+                    <td><strong>${escapeHtml(eq.eqCode)}</strong><div class="planner-prereq">${escapeHtml(eq.eqTitle)}</div></td>
+                    <td style="text-align:right; font-family: var(--font-mono);">${escapeHtml(eq.cr)}</td>
+                </tr>`).join('');
+
+            eqCard.innerHTML = `
+                <div class="tri-header">
+                    <span>Course Equivalence</span>
+                    <span class="badge-credit">${uiuCourseEquivalences.length} pairs</span>
+                </div>
+                <div class="table-scroll">
+                    <table style="width:100%; border-collapse:collapse; font-size:0.82rem;">
+                        <thead>
+                            <tr>
+                                <th style="text-align:left;">Main Course</th>
+                                <th style="text-align:left;">Equivalent Course</th>
+                                <th style="text-align:right;">Cr</th>
+                            </tr>
+                        </thead>
+                        <tbody>${eqRowsHTML}</tbody>
+                    </table>
+                </div>`;
+            summaryGrid.appendChild(eqCard);
+        }
     }
 
     function loadFromPlanner() {
@@ -5834,7 +6168,7 @@ window.uiuFallOfferings = uiuFallOfferings;
         const currentCGPA = parseFloat(document.getElementById('goalCurrentCGPA').value) || 0;
         const earnedCredits = parseFloat(document.getElementById('goalEarnedCredits').value) || 0;
         const targetCGPA = parseFloat(document.getElementById('goalTargetCGPA').value) || 0;
-        const totalDegreeCredits = parseFloat(document.getElementById('goalTotalCredits').value) || 138;
+        const totalDegreeCredits = parseFloat(document.getElementById('goalTotalCredits').value) || 141;
         
         if (targetCGPA <= 0 || totalDegreeCredits <= 0) {
             alert("Please enter a valid Target CGPA and Total Degree Credits.");
@@ -5916,7 +6250,7 @@ window.uiuFallOfferings = uiuFallOfferings;
         const triName = select.value;
         
         if (!triName) {
-            document.getElementById('t-credits-left').innerText = "138";
+            document.getElementById('t-credits-left').innerText = "141";
             document.getElementById('t-tris-left').innerText = "12";
             document.getElementById('t-current-credits').value = "";
             return;
@@ -5953,7 +6287,7 @@ window.uiuFallOfferings = uiuFallOfferings;
         
         toggleScholarshipInputs();
 
-        const creditsLeft = 138 - (earnedCreditsBeforeThis + currentCredits);
+        const creditsLeft = 141 - (earnedCreditsBeforeThis + currentCredits);
         const trisLeft = 12 - trimesterIndex;
 
         document.getElementById('t-credits-left').innerText = creditsLeft > 0 ? creditsLeft : 0;
