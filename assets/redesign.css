@@ -2656,6 +2656,70 @@ body.dark-mode .planner-offered-pill {
     background: var(--bg-container);
 }
 
+.exam-sync-card {
+    background: var(--bg-container);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    margin-bottom: 16px;
+}
+
+.exam-sync-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.exam-sync-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+}
+
+.exam-sync-badge {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    color: var(--primary-color);
+}
+
+.exam-sync-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.exam-sync-url-row {
+    display: none;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--border-color);
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.exam-sync-url-row.is-open {
+    display: flex;
+}
+
+.exam-sync-url-row input[type="url"] {
+    flex: 1;
+    min-width: 240px;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+}
+
 /* ==========================================================================
    3D LOADING OVERLAY (Zero-Flash CSS 3D Gyro + Blender WebGL Handoff)
    ========================================================================== */
