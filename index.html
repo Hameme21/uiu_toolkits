@@ -1445,7 +1445,7 @@
         {"day":6,"time":3,"codes":["CSE 4133"],"name":"Business Intelligence","keywords":["bi","business intelligence","cse4133","cse 4133"]},
         {"day":6,"time":3,"codes":["DS 3120"],"name":"Technical Communication (DS 3120) (Final Only)","keywords":["ds 3120","ds3120","ds","data science","bsds"]},
         {"day":7,"time":1,"codes":["DS 4891"],"name":"Data Mining (BSDS)","keywords":["ds 4891","ds4891","ds","data science","bsds"]},
-        {"day":7,"time":1,"codes":["CSE 4165","CSE 465"],"name":"Web Programming","keywords":["web","web programming","cse4165","cse465","cse 4165","cse 465"]},
+        {"day":7,"time":1,"codes":["CSE 4165","CSE 465"],"name":"Web Programming","keywords":["web","web programming","cse4165","cse465","cse 4165","cse 465"],"times":[1,2]},
         {"day":7,"time":1,"codes":["DS 4115"],"name":"DS 4115 (Final Only)","keywords":["ds 4115","ds4115","ds","data science","bsds"]},
         {"day":7,"time":2,"codes":["CSE 2233","CSI 233"],"name":"Theory of Computation","keywords":["toc","theory of computation","automata","cse2233","csi233","cse 2233","csi 233"]},
         {"day":7,"time":2,"codes":["CSE 4815"],"name":"Large Language Model and Generative AI","keywords":["llm","genai","generative ai","large language model","cse4815","cse 4815"]},
@@ -1486,7 +1486,9 @@
             const match = lookupByCode.get(item.code) || (item.equiv ? lookupByCode.get(item.equiv) : null);
             if (match) {
                 item.examDay = match.day;
-                item.examSlot = 'T' + match.time;
+                item.examSlot = (Array.isArray(match.times) && match.times.length > 1)
+                    ? match.times.map(t => 'T' + t).join(' & ')
+                    : 'T' + match.time;
             } else {
                 delete item.examDay;
                 delete item.examSlot;
@@ -1732,7 +1734,8 @@ window.uiuFallOfferings = uiuFallOfferings;
             const name = `"${c.name}"`;
             const code = `"${c.codes.join(" / ")}"`;
             const day = `Day ${c.day}`;
-            const time = examTimeSlots[c.time] || `Slot ${c.time}`;
+            const slots = (Array.isArray(c.times) && c.times.length) ? c.times : [c.time];
+            const time = slots.map(t => examTimeSlots[t] || `Slot ${t}`).join(' & ');
             csv += `${name},${code},${day},"${time}"\n`;
         });
         downloadCSV(csv, "Exam_Routine.csv");
@@ -2282,13 +2285,19 @@ window.uiuFallOfferings = uiuFallOfferings;
                         kwSet.add('bsds');
                     }
 
-                    items.push({
+                    const multiSlotRules = { 'CSE 4165': [1, 2], 'CSE 465': [1, 2] };
+                    const matchedTimes = codes.map(c => multiSlotRules[c]).find(Boolean);
+                    const entry = {
                         day: currentDay,
                         time: slot,
                         codes,
                         name: resolvedName,
                         keywords: Array.from(kwSet)
-                    });
+                    };
+                    if (matchedTimes && matchedTimes.length > 1) {
+                        entry.times = [...matchedTimes];
+                    }
+                    items.push(entry);
                 }
             }
         }
@@ -2454,7 +2463,10 @@ window.uiuFallOfferings = uiuFallOfferings;
         const matches = [];
         rawRoutine.forEach(item => {
             if (item.name.toLowerCase().includes(input) || item.codes.some(c => c.toLowerCase().includes(input)) || item.keywords.some(k => k.toLowerCase().includes(input))) {
-                matches.push({ displayName: `${item.name} (${item.codes[0]})`, data: item });
+                const slotTag = (Array.isArray(item.times) && item.times.length > 1)
+                    ? ` · Day ${item.day} ${item.times.map(t => 'T' + t).join(' & ')}`
+                    : '';
+                matches.push({ displayName: `${item.name} (${item.codes[0]}${slotTag})`, data: item });
             }
         });
 
@@ -2488,15 +2500,19 @@ window.uiuFallOfferings = uiuFallOfferings;
         const dayCounts = {}, slotMap = {};
         
         myCourses.forEach(course => {
-            const key = `d${course.day}-t${course.time}`;
-            if (!slotMap[key]) slotMap[key] = [];
-            slotMap[key].push(course);
+            const slots = (Array.isArray(course.times) && course.times.length) ? course.times : [course.time];
+            slots.forEach(t => {
+                const key = `d${course.day}-t${t}`;
+                if (!slotMap[key]) slotMap[key] = [];
+                slotMap[key].push(course);
+            });
             if (!dayCounts[course.day]) dayCounts[course.day] = 0;
             dayCounts[course.day]++;
         });
 
         for (const [key, coursesInSlot] of Object.entries(slotMap)) {
             const cell = document.getElementById(key);
+            if (!cell) continue;
             const isClash = coursesInSlot.length > 1;
             if (isClash) timeClash = true;
 
@@ -2516,7 +2532,10 @@ window.uiuFallOfferings = uiuFallOfferings;
                 strong.textContent = course.name;
                 const br = document.createElement('br');
                 const small = document.createElement('small');
-                small.textContent = course.codes.join('/');
+                const isDualSlot = Array.isArray(course.times) && course.times.length > 1;
+                small.textContent = isDualSlot
+                    ? `${course.codes.join('/')} · ${course.times.map(t => 'T' + t).join(' & ')}`
+                    : course.codes.join('/');
 
                 div.append(removeBtn, strong, br, small);
                 cell.appendChild(div);
@@ -6196,7 +6215,11 @@ window.uiuFallOfferings = uiuFallOfferings;
 
                     let examHTML = '';
                     [1, 2, 3].forEach(slot => {
-                        const slotCourses = dayCourses.filter(c => Number(c.time) === slot);
+                        const slotCourses = dayCourses.filter(c =>
+                            (Array.isArray(c.times) && c.times.length)
+                                ? c.times.includes(slot)
+                                : Number(c.time) === slot
+                        );
                         const hasClash = slotCourses.length > 1;
                         examHTML += `
                             <div style="background: var(--bg-container); border: 1px solid ${hasClash ? 'var(--clash-border)' : 'var(--border-color)'}; border-radius: 8px; padding: 8px 12px; font-size: 0.88rem;">

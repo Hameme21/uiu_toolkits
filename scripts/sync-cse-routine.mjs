@@ -231,6 +231,11 @@ function extractCodes(cellText) {
   return unique;
 }
 
+const MULTI_SLOT_RULES = {
+  'CSE 4165': [1, 2],
+  'CSE 465': [1, 2]
+};
+
 function resolveCourseEntry(day, slot, rawCell) {
   const codes = extractCodes(rawCell);
   if (codes.length === 0) return null;
@@ -258,7 +263,12 @@ function resolveCourseEntry(day, slot, rawCell) {
   if (isBsdsOnly) keywords.push('ds', 'data science', 'bsds');
   keywords = [...new Set(keywords)];
 
-  return { day, time: slot, codes, name: matchedName, keywords };
+  const multiSlots = codes.map(c => MULTI_SLOT_RULES[c]).find(Boolean);
+  const entry = { day, time: slot, codes, name: matchedName, keywords };
+  if (multiSlots && multiSlots.length > 1) {
+    entry.times = [...multiSlots];
+  }
+  return entry;
 }
 
 function parseRoutineCsv(csvText) {
@@ -319,6 +329,7 @@ async function discoverSheetFromUcam() {
 
 function updateIndexHtml(data) {
   const html = fs.readFileSync(INDEX_PATH, 'utf8');
+  const eol = html.includes('\r\n') ? '\r\n' : '\n';
   const beginMarker = '// [BEGIN-EXAM-ROUTINE-DATA]';
   const endMarker = '// [END-EXAM-ROUTINE-DATA]';
   const startIdx = html.indexOf(beginMarker);
@@ -328,12 +339,14 @@ function updateIndexHtml(data) {
   }
 
   const lines = data.items.map(item => `        ${JSON.stringify(item)}`);
-  const block = `${beginMarker}
-    const rawRoutineDefault = [
-${lines.join(',\n')}
-    ];
-    const rawRoutine = rawRoutineDefault.map(item => ({ ...item, codes: [...item.codes], keywords: [...item.keywords] }));
-    ${endMarker}`;
+  const block = [
+    beginMarker,
+    '    const rawRoutineDefault = [',
+    lines.join(',' + eol),
+    '    ];',
+    '    const rawRoutine = rawRoutineDefault.map(item => ({ ...item, codes: [...item.codes], keywords: [...item.keywords] }));',
+    '    ' + endMarker
+  ].join(eol);
 
   const updated = html.slice(0, startIdx) + block + html.slice(endIdx + endMarker.length);
   fs.writeFileSync(INDEX_PATH, updated, 'utf8');
