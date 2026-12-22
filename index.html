@@ -1185,13 +1185,20 @@
             <button type="button" class="search-modal-filter-pill" data-rm-filter="GED" onclick="setRoadmapModalFilter('GED', this)">GED Optional (14)</button>
             <button type="button" class="search-modal-filter-pill" data-rm-filter="CORE" onclick="setRoadmapModalFilter('CORE', this)">Core Courses</button>
             <button type="button" class="search-modal-filter-pill" data-rm-filter="FYDP" onclick="setRoadmapModalFilter('FYDP', this)">FYDP</button>
+            <label class="roadmap-prereq-toggle" title="Check completed prerequisites from earlier trimesters before adding">
+                <input type="checkbox" id="roadmapEnforcePrereqToggle" checked onchange="onRoadmapPrereqToggle()">
+                <span>🔒 Require Prerequisites</span>
+            </label>
         </div>
+
+        <div id="roadmapPrereqAlert" class="roadmap-prereq-alert"></div>
 
         <div id="roadmapModalResults" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; min-height: 210px; max-height: 46vh;"></div>
 
         <div class="roadmap-custom-form">
             <input type="text" id="roadmapCustomCode" placeholder="Code (CSE 4199)" maxlength="24">
             <input type="text" id="roadmapCustomTitle" placeholder="Custom course title..." maxlength="120">
+            <input type="text" id="roadmapCustomPrereq" placeholder="Prereq (optional)" maxlength="120" title="Comma-separated prerequisites, e.g. CSE 1111, MATH 2183">
             <input type="number" id="roadmapCustomCr" value="3.0" step="0.5" min="0.5" max="12" title="Credits">
             <button type="button" class="btn-action btn-primary-solid" onclick="addCustomCourseToRoadmap()">+ Add Custom</button>
         </div>
@@ -5931,6 +5938,130 @@ window.uiuFallOfferings = uiuFallOfferings;
         };
     }
 
+    function checkCoursePrerequisitesForSemester(prereqStr, targetSemIdx) {
+        const raw = String(prereqStr || '').trim();
+        if (!raw || /^none$/i.test(raw)) {
+            return { ok: true, missing: [], tokens: [] };
+        }
+
+        const completedBefore = new Set();
+        const sameSemCodes = new Set();
+        const laterSemByCode = new Map();
+        let earnedCreditsBefore = 0;
+
+        const eqList = (typeof uiuCourseEquivalences !== 'undefined' && Array.isArray(uiuCourseEquivalences)) ? uiuCourseEquivalences : [];
+        const addWithEquiv = (set, codeUp) => {
+            set.add(codeUp);
+            eqList.forEach(eq => {
+                if (eq.mainCode.toUpperCase() === codeUp) set.add(eq.eqCode.toUpperCase());
+                if (eq.eqCode.toUpperCase() === codeUp) set.add(eq.mainCode.toUpperCase());
+            });
+        };
+
+        (roadmapState?.semesters || []).forEach((sem, sIdx) => {
+            sem.forEach(c => {
+                const cUp = String(c.code || '').trim().toUpperCase();
+                if (!cUp) return;
+                if (sIdx < targetSemIdx) {
+                    earnedCreditsBefore += Number(c.cr) || 0;
+                    addWithEquiv(completedBefore, cUp);
+                } else if (sIdx === targetSemIdx) {
+                    addWithEquiv(sameSemCodes, cUp);
+                } else {
+                    if (!laterSemByCode.has(cUp)) laterSemByCode.set(cUp, sIdx + 1);
+                }
+            });
+        });
+
+        const parts = raw.split(',').map(p => p.trim()).filter(Boolean);
+        const missing = [];
+        const tokens = [];
+
+        parts.forEach(part => {
+            const crMatch = part.match(/min\s*(\d+(?:\.\d+)?)\s*credits?/i);
+            if (crMatch) {
+                const needed = parseFloat(crMatch[1]);
+                tokens.push(part);
+                if (earnedCreditsBefore < needed) {
+                    missing.push({
+                        token: part,
+                        reason: `needs ${needed} Cr earned before Trimester ${targetSemIdx + 1} (currently ${earnedCreditsBefore.toFixed(1)} Cr)`
+                    });
+                }
+                return;
+            }
+
+            const codeMatch = part.match(/\b([A-Z]{2,5})\s*(\d{3,4}[A-Z]?)\b/i);
+            if (codeMatch) {
+                const normCode = `${codeMatch[1].toUpperCase()} ${codeMatch[2].toUpperCase()}`;
+                tokens.push(normCode);
+                if (!completedBefore.has(normCode)) {
+                    let reason = `complete before Trimester ${targetSemIdx + 1}`;
+                    if (sameSemCodes.has(normCode)) {
+                        reason = `currently in same Trimester ${targetSemIdx + 1} (must finish earlier)`;
+                    } else if (laterSemByCode.has(normCode)) {
+                        reason = `scheduled later in Trimester ${laterSemByCode.get(normCode)}`;
+                    }
+                    missing.push({ token: normCode, reason });
+                }
+            }
+        });
+
+        return { ok: missing.length === 0, missing, tokens, earnedCreditsBefore };
+    }
+
+    function clearRoadmapPrereqAlert() {
+        const alertEl = document.getElementById('roadmapPrereqAlert');
+        if (alertEl) {
+            alertEl.classList.remove('is-visible');
+            alertEl.innerHTML = '';
+        }
+    }
+
+    function showRoadmapPrereqAlert(entry, semIdx, checkRes, isCustom = false) {
+        const alertEl = document.getElementById('roadmapPrereqAlert');
+        if (!alertEl) return;
+        const missingText = checkRes.missing.map(m => `${m.token} (${m.reason})`).join('; ');
+        alertEl.innerHTML = '';
+
+        const msg = document.createElement('div');
+        msg.style.flex = '1';
+        msg.style.minWidth = '220px';
+        msg.innerHTML = `🔒 <strong>Prerequisite Not Met for ${escapeHtml(entry.code)}:</strong> ${escapeHtml(missingText)}`;
+
+        const btns = document.createElement('div');
+        btns.style.display = 'inline-flex';
+        btns.style.gap = '6px';
+        btns.style.flexWrap = 'wrap';
+
+        const overrideBtn = document.createElement('button');
+        overrideBtn.type = 'button';
+        overrideBtn.className = 'btn-action';
+        overrideBtn.style.padding = '3px 9px';
+        overrideBtn.style.fontSize = '0.74rem';
+        overrideBtn.textContent = 'Add Anyway';
+        overrideBtn.onclick = () => {
+            if (isCustom) addCustomCourseToRoadmap(true);
+            else addCatalogCourseToRoadmap(entry.code, true);
+        };
+
+        const dismissBtn = document.createElement('button');
+        dismissBtn.type = 'button';
+        dismissBtn.className = 'roadmap-mini-btn';
+        dismissBtn.textContent = '✕';
+        dismissBtn.title = 'Dismiss';
+        dismissBtn.onclick = clearRoadmapPrereqAlert;
+
+        btns.append(overrideBtn, dismissBtn);
+        alertEl.append(msg, btns);
+        alertEl.classList.add('is-visible');
+    }
+
+    function onRoadmapPrereqToggle() {
+        clearRoadmapPrereqAlert();
+        renderRoadmapModalList();
+    }
+
     function toggleRoadmapExamCheck() {
         roadmapExamCheckEnabled = !roadmapExamCheckEnabled;
         renderRoadmapPlanner();
@@ -6385,6 +6516,13 @@ window.uiuFallOfferings = uiuFallOfferings;
                         }
                     }
 
+                    const prereqCheck = checkCoursePrerequisitesForSemester(c.prereq, semIdx);
+                    const prereqBadgeHTML = (c.prereq && !/^none$/i.test(c.prereq))
+                        ? (prereqCheck.ok
+                            ? `<div class="planner-prereq">Prereq: ${escapeHtml(c.prereq)}</div>`
+                            : `<div class="planner-prereq" style="color: var(--accent-rose); font-weight: 600;">🔒 Prereq unmet: ${escapeHtml(prereqCheck.missing.map(m => `${m.token} (${m.reason})`).join('; '))}</div>`)
+                        : '';
+
                     return `
                         <li class="tri-course-item roadmap-item-row ${rowClashCls}">
                             <div class="roadmap-item-main">
@@ -6394,7 +6532,7 @@ window.uiuFallOfferings = uiuFallOfferings;
                                     ${slotAction}
                                     ${examSlotPill}
                                 </div>
-                                ${c.prereq ? `<div class="planner-prereq">Prereq: ${escapeHtml(c.prereq)}</div>` : ''}
+                                ${prereqBadgeHTML}
                             </div>
                             <div class="roadmap-item-actions">
                                 <button type="button" class="roadmap-mini-btn" title="Move to Trimester ${semIdx}" ${semIdx === 0 ? 'disabled' : ''} onclick="moveRoadmapCourse(${semIdx}, ${cIdx}, -1)">‹</button>
@@ -6546,6 +6684,7 @@ window.uiuFallOfferings = uiuFallOfferings;
         document.querySelectorAll('#roadmap-course-modal .search-modal-filter-pill').forEach(btn => {
             btn.classList.toggle('active', btn.getAttribute('data-rm-filter') === roadmapModalFilter);
         });
+        clearRoadmapPrereqAlert();
 
         renderRoadmapModalList();
         modal.classList.add('is-open');
@@ -6624,10 +6763,13 @@ window.uiuFallOfferings = uiuFallOfferings;
 
         resultsEl.innerHTML = '';
         const baseTargetCourses = (roadmapState?.semesters[roadmapModalTarget.semIdx] || []).filter((_, i) => i !== roadmapModalTarget.replaceIdx);
+        const enforcePrereq = document.getElementById('roadmapEnforcePrereqToggle')?.checked !== false;
         list.slice(0, 80).forEach(c => {
             const existingSem = placedSemesterByCode.get(c.code.toUpperCase());
             const isTargetSem = existingSem === (roadmapModalTarget.semIdx + 1);
             const trackTag = c.tracks && c.tracks.length ? `Track: ${c.tracks.join(', ')}` : c.category;
+            const prereqCheck = checkCoursePrerequisitesForSemester(c.prereq, roadmapModalTarget.semIdx);
+            const isPrereqBlocked = enforcePrereq && !prereqCheck.ok;
 
             let modalClashBadge = null;
             const candMatch = findRoutineMatchForCourse(c.code);
@@ -6678,26 +6820,45 @@ window.uiuFallOfferings = uiuFallOfferings;
             ].filter(Boolean).join(' · ');
 
             left.append(titleLine, metaLine);
+            const badgeWrap = document.createElement('div');
+            badgeWrap.style.marginTop = '4px';
+            badgeWrap.style.display = 'flex';
+            badgeWrap.style.flexWrap = 'wrap';
+            badgeWrap.style.gap = '5px';
+
+            if (c.prereq && !/^none$/i.test(c.prereq)) {
+                const prereqPill = document.createElement('span');
+                if (prereqCheck.ok) {
+                    prereqPill.className = 'roadmap-clash-pill is-ok';
+                    prereqPill.textContent = `✓ Prereq met (${c.prereq})`;
+                } else {
+                    prereqPill.className = 'roadmap-clash-pill is-time';
+                    prereqPill.textContent = `🔒 Requires: ${prereqCheck.missing.map(m => m.token).join(', ')} before T${roadmapModalTarget.semIdx + 1}`;
+                }
+                badgeWrap.appendChild(prereqPill);
+            }
             if (modalClashBadge) {
-                const badgeWrap = document.createElement('div');
-                badgeWrap.style.marginTop = '4px';
                 badgeWrap.appendChild(modalClashBadge);
+            }
+            if (badgeWrap.childNodes.length > 0) {
                 left.appendChild(badgeWrap);
             }
 
             const btn = document.createElement('button');
             btn.type = 'button';
-            btn.className = 'btn-action ' + (isTargetSem ? '' : 'btn-primary-solid');
+            btn.className = 'btn-action ' + (isTargetSem || isPrereqBlocked ? '' : 'btn-primary-solid');
             btn.style.padding = '4px 10px';
             btn.style.fontSize = '0.76rem';
-            btn.textContent = roadmapModalTarget.replaceIdx !== null ? 'Select' : (isTargetSem ? '✓ Added' : '+ Add');
+            btn.textContent = isPrereqBlocked
+                ? '🔒 Prereq'
+                : (roadmapModalTarget.replaceIdx !== null ? 'Select' : (isTargetSem ? '✓ Added' : '+ Add'));
 
             row.append(left, btn);
             resultsEl.appendChild(row);
         });
     }
 
-    function addCatalogCourseToRoadmap(code) {
+    function addCatalogCourseToRoadmap(code, forceOverride = false) {
         if (!roadmapState) return;
         const catalogMap = new Map(getRoadmapAllCatalogCourses().map(c => [c.code.toUpperCase(), c]));
         const found = catalogMap.get(String(code || '').toUpperCase());
@@ -6714,6 +6875,16 @@ window.uiuFallOfferings = uiuFallOfferings;
             prereq: found.prereq || '',
             category: classifyRoadmapCourse(found.code, roadmapState.major)
         };
+
+        const enforcePrereq = document.getElementById('roadmapEnforcePrereqToggle')?.checked !== false;
+        if (enforcePrereq && !forceOverride) {
+            const prereqCheck = checkCoursePrerequisitesForSemester(entry.prereq, semIdx);
+            if (!prereqCheck.ok) {
+                showRoadmapPrereqAlert(entry, semIdx, prereqCheck, false);
+                return;
+            }
+        }
+        clearRoadmapPrereqAlert();
 
         if (replaceIdx !== null && targetSem[replaceIdx]) {
             targetSem[replaceIdx] = entry;
@@ -6733,14 +6904,16 @@ window.uiuFallOfferings = uiuFallOfferings;
         }
     }
 
-    function addCustomCourseToRoadmap() {
+    function addCustomCourseToRoadmap(forceOverride = false) {
         const codeEl = document.getElementById('roadmapCustomCode');
         const titleEl = document.getElementById('roadmapCustomTitle');
+        const prereqEl = document.getElementById('roadmapCustomPrereq');
         const crEl = document.getElementById('roadmapCustomCr');
         if (!roadmapState || !codeEl || !titleEl) return;
 
         const code = codeEl.value.trim().toUpperCase().slice(0, 24);
         const title = titleEl.value.trim().slice(0, 120) || code;
+        const prereq = prereqEl ? prereqEl.value.trim().toUpperCase().slice(0, 120) : '';
         const crRaw = parseFloat(crEl?.value);
         const cr = Number.isFinite(crRaw) && crRaw >= 0.5 && crRaw <= 12 ? Math.round(crRaw * 2) / 2 : 3.0;
 
@@ -6758,9 +6931,19 @@ window.uiuFallOfferings = uiuFallOfferings;
             code,
             title,
             cr,
-            prereq: '',
+            prereq,
             category: classifyRoadmapCourse(code, roadmapState.major)
         };
+
+        const enforcePrereq = document.getElementById('roadmapEnforcePrereqToggle')?.checked !== false;
+        if (enforcePrereq && !forceOverride) {
+            const prereqCheck = checkCoursePrerequisitesForSemester(entry.prereq, semIdx);
+            if (!prereqCheck.ok) {
+                showRoadmapPrereqAlert(entry, semIdx, prereqCheck, true);
+                return;
+            }
+        }
+        clearRoadmapPrereqAlert();
 
         if (replaceIdx !== null && targetSem[replaceIdx]) {
             targetSem[replaceIdx] = entry;
@@ -6770,6 +6953,7 @@ window.uiuFallOfferings = uiuFallOfferings;
 
         codeEl.value = '';
         titleEl.value = '';
+        if (prereqEl) prereqEl.value = '';
         if (crEl) crEl.value = '3.0';
         persistRoadmapState();
         renderRoadmapPlanner();

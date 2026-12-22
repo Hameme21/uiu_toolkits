@@ -2483,7 +2483,7 @@ body.dark-mode .roadmap-cat-pill.is-ged {
 
 .roadmap-custom-form {
     display: grid;
-    grid-template-columns: 110px 1fr 80px auto;
+    grid-template-columns: 105px 1fr 130px 72px auto;
     gap: 8px;
     padding: 10px 12px;
     background: var(--bg-subtle);
@@ -2491,6 +2491,44 @@ body.dark-mode .roadmap-cat-pill.is-ged {
     border-radius: var(--radius-sm);
     margin-top: 10px;
     align-items: center;
+}
+
+.roadmap-prereq-alert {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 9px 12px;
+    margin-bottom: 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--clash-border);
+    background: var(--clash-bg);
+    color: var(--text-main);
+    font-size: 0.8rem;
+}
+
+.roadmap-prereq-alert.is-visible {
+    display: flex;
+}
+
+.roadmap-prereq-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-main);
+    margin-left: auto;
+    cursor: pointer;
+    user-select: none;
+}
+
+.roadmap-prereq-toggle input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    accent-color: var(--primary-color);
+    cursor: pointer;
 }
 
 @media (max-width: 640px) {
