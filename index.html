@@ -939,11 +939,61 @@
                     <input type="text" id="plannerFilterInput" placeholder="Filter courses by code, title, track, or prerequisite (e.g. CSE 4889, Machine Learning, ECO)..." oninput="filterCoursePlanner()" autocomplete="off">
                     <div class="planner-filter-pills">
                         <button type="button" class="search-modal-filter-pill active" onclick="setPlannerSectionFilter('ALL', this)">All</button>
+                        <button type="button" class="search-modal-filter-pill" onclick="setPlannerSectionFilter('ROADMAP', this)">My Roadmap (12 Sem)</button>
                         <button type="button" class="search-modal-filter-pill" onclick="setPlannerSectionFilter('CORE', this)">Core (1–12)</button>
                         <button type="button" class="search-modal-filter-pill" onclick="setPlannerSectionFilter('GED', this)">GED (17 Cr)</button>
                         <button type="button" class="search-modal-filter-pill" onclick="setPlannerSectionFilter('ELECTIVE', this)">Majors (5 Tracks)</button>
                         <button type="button" class="search-modal-filter-pill" onclick="setPlannerSectionFilter('SUMMARY', this)">Summary &amp; Equiv</button>
                     </div>
+                </div>
+
+                <div class="planner-section-block" data-planner-group="ROADMAP" id="roadmap-builder-block">
+                    <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px;">
+                        <h2 style="margin: 0;">🧭 My 12-Semester Roadmap Builder</h2>
+                        <span style="font-size: 0.82rem; color: var(--text-muted);">Customize all 12 semesters · Add Core, GED, Major Electives, or custom courses</span>
+                    </div>
+
+                    <div id="roadmapSharedBanner" class="roadmap-shared-banner">
+                        <div style="font-size: 0.86rem;">
+                            🔗 <strong>Viewing Shared Roadmap</strong> — <span id="roadmapSharedSummary">Read-only preview from link (your saved roadmap is untouched)</span>
+                        </div>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                            <button type="button" class="btn-action btn-primary-solid" onclick="saveSharedRoadmapAsMine()">💾 Save as My Roadmap</button>
+                            <button type="button" class="btn-action" onclick="exitSharedRoadmapView()">↩️ Load My Saved Roadmap</button>
+                        </div>
+                    </div>
+
+                    <div class="roadmap-header-card">
+                        <div class="roadmap-controls-top">
+                            <div class="roadmap-major-picker">
+                                <label for="roadmapMajorSelect">🎓 Target Major:</label>
+                                <select id="roadmapMajorSelect" onchange="onRoadmapMajorChange()">
+                                    <option value="AI and Data Science">AI and Data Science</option>
+                                    <option value="Software Engineering">Software Engineering</option>
+                                    <option value="Network and Cyber Security">Network and Cyber Security</option>
+                                    <option value="Embedded Systems, Robotics, and AI">Embedded Systems, Robotics, and AI</option>
+                                    <option value="Business System Engineering">Business System Engineering</option>
+                                </select>
+                                <span id="roadmapMajorStatus" class="badge-credit">0 / 4 electives</span>
+                            </div>
+                            <div class="roadmap-actions-row">
+                                <button type="button" class="btn-action btn-export" onclick="exportRoadmapExcel()">📊 Export Excel (.xlsx)</button>
+                                <button type="button" class="btn-action btn-primary-solid" onclick="copyRoadmapShareLink()">🔗 Share Roadmap Link</button>
+                                <button type="button" class="btn-action" onclick="resetRoadmapToOfficial()">✨ Load Official 141 Cr</button>
+                                <button type="button" class="btn-action" onclick="clearCustomRoadmap()">🗑️ Clear All</button>
+                            </div>
+                        </div>
+
+                        <div id="roadmapStatsBar" class="roadmap-stats-strip"></div>
+
+                        <div id="roadmapShareUrlBox" class="roadmap-share-url-row">
+                            <span id="roadmapShareStatus" style="font-size: 0.78rem; font-weight: 600; color: var(--primary-color);">Share Link:</span>
+                            <input type="text" id="roadmapShareUrlInput" readonly onclick="this.select()">
+                            <button type="button" class="btn-action" onclick="copyRoadmapShareUrlInput()">📋 Copy</button>
+                        </div>
+                    </div>
+
+                    <div id="roadmapGrid" class="planner-grid"></div>
                 </div>
 
                 <div class="planner-section-block" data-planner-group="CORE">
@@ -1103,6 +1153,47 @@
             <div>Click any course to add it to your advising planner</div>
             <button type="button" class="btn-action" onclick="closeCourseSearchModal()">Close</button>
         </div>
+    </div>
+</div>
+
+<!-- Course Planner: Add Course / Pick Major Elective Modal -->
+<div class="modal-backdrop-custom" id="roadmap-course-modal" onclick="closeCustomModalOnBackdrop(event, 'roadmap-course-modal')">
+    <div class="modal-dialog-custom" style="max-width: 740px; width: 95%; max-height: 88vh; display: flex; flex-direction: column;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; margin-bottom: 12px;">
+            <h3 id="roadmapModalTitle">➕ Add Course to Trimester 1</h3>
+            <button type="button" class="modal-window-btn btn-close" onclick="closeRoadmapAddModal()" title="Close popup">✕</button>
+        </div>
+
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px;">
+            <input type="text" id="roadmapModalSearch" placeholder="Search code, title, or prerequisite (e.g. CSE 4815, Machine Learning, ECO)..." oninput="renderRoadmapModalList()" autocomplete="off" style="flex: 1; min-width: 210px;">
+            <select id="roadmapModalTrackSelect" onchange="onRoadmapModalTrackChange()" style="max-width: 250px;">
+                <option value="ALL">All Major Tracks</option>
+                <option value="AI and Data Science">AI and Data Science</option>
+                <option value="Software Engineering">Software Engineering</option>
+                <option value="Network and Cyber Security">Network and Cyber Security</option>
+                <option value="Embedded Systems, Robotics, and AI">Embedded Systems, Robotics, and AI</option>
+                <option value="Business System Engineering">Business System Engineering</option>
+            </select>
+        </div>
+
+        <div style="display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; align-items: center;">
+            <button type="button" class="search-modal-filter-pill active" data-rm-filter="ALL" onclick="setRoadmapModalFilter('ALL', this)">All Catalog</button>
+            <button type="button" class="search-modal-filter-pill" data-rm-filter="ELECTIVE" onclick="setRoadmapModalFilter('ELECTIVE', this)">Major Electives</button>
+            <button type="button" class="search-modal-filter-pill" data-rm-filter="GED" onclick="setRoadmapModalFilter('GED', this)">GED Optional (14)</button>
+            <button type="button" class="search-modal-filter-pill" data-rm-filter="CORE" onclick="setRoadmapModalFilter('CORE', this)">Core Courses</button>
+            <button type="button" class="search-modal-filter-pill" data-rm-filter="FYDP" onclick="setRoadmapModalFilter('FYDP', this)">FYDP</button>
+        </div>
+
+        <div id="roadmapModalResults" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; min-height: 210px; max-height: 46vh;"></div>
+
+        <div class="roadmap-custom-form">
+            <input type="text" id="roadmapCustomCode" placeholder="Code (CSE 4199)" maxlength="24">
+            <input type="text" id="roadmapCustomTitle" placeholder="Custom course title..." maxlength="120">
+            <input type="number" id="roadmapCustomCr" value="3.0" step="0.5" min="0.5" max="12" title="Credits">
+            <button type="button" class="btn-action btn-primary-solid" onclick="addCustomCourseToRoadmap()">+ Add Custom</button>
+        </div>
+    </div>
+</div>
     </div>
 </div>
 
@@ -5734,6 +5825,1062 @@ window.uiuFallOfferings = uiuFallOfferings;
                 </div>`;
             summaryGrid.appendChild(eqCard);
         }
+
+        if (typeof initRoadmapPlanner === 'function') {
+            initRoadmapPlanner();
+        }
+    }
+
+    // --- 12-SEMESTER ROADMAP BUILDER, EXCEL (.XLSX) EXPORT & SHAREABLE LINK ---
+    const UIU_ROADMAP_STORAGE_KEY = 'uiu_custom_roadmap_v1';
+    const ROADMAP_DEFAULT_MAJOR = 'AI and Data Science';
+    let roadmapState = null; // { major: string, semesters: Array<Array<{code, title, cr, prereq?, category?, majorTrack?}>> }
+    let isViewingSharedRoadmap = false;
+    let roadmapModalTarget = { semIdx: 0, replaceIdx: null, mode: 'ALL' };
+    let roadmapModalFilter = 'ALL';
+
+    function getRoadmapAllCatalogCourses() {
+        const map = new Map();
+        const add = (course, extra = {}) => {
+            if (!course || !course.code) return;
+            const norm = course.code.trim().toUpperCase();
+            if (isGedPlaceholder(norm) || isMajorPlaceholder(norm)) return;
+            const prev = map.get(norm);
+            const mergedTracks = new Set([...(prev?.tracks || []), ...(extra.tracks || [])]);
+            map.set(norm, {
+                code: norm,
+                title: course.title || prev?.title || norm,
+                cr: Number(course.cr) || prev?.cr || 3.0,
+                prereq: course.prereq || prev?.prereq || '',
+                category: prev?.category || extra.category || 'Core',
+                tracks: Array.from(mergedTracks),
+                equiv: course.equiv || prev?.equiv || ''
+            });
+        };
+
+        Object.values(uiuCurriculum).forEach(arr => {
+            arr.forEach(c => {
+                const isFydp = /^CSE\s*4000/i.test(c.code);
+                const isGedComp = typeof uiuGedCompulsory !== 'undefined' && uiuGedCompulsory.some(g => g.code === c.code);
+                add(c, { category: isFydp ? 'FYDP' : (isGedComp ? 'GED Compulsory' : 'Core') });
+            });
+        });
+        if (Array.isArray(generalEducation)) {
+            generalEducation.forEach(c => add(c, { category: 'GED Optional' }));
+        }
+        if (typeof electiveTracks === 'object') {
+            Object.entries(electiveTracks).forEach(([trackName, courses]) => {
+                courses.forEach(c => add(c, { category: 'Major Elective', tracks: [trackName] }));
+            });
+        }
+        if (typeof uiuFydpCatalog !== 'undefined' && Array.isArray(uiuFydpCatalog)) {
+            uiuFydpCatalog.forEach(c => add(c, { category: 'FYDP' }));
+        }
+        return Array.from(map.values());
+    }
+
+    function classifyRoadmapCourse(code, majorTrack) {
+        const norm = String(code || '').trim().toUpperCase();
+        if (isMajorPlaceholder(norm)) return 'Elective Slot';
+        if (isGedPlaceholder(norm)) return 'GED Slot';
+        if (/^CSE\s*4000/i.test(norm) || /^DS\s*4000/i.test(norm)) return 'FYDP';
+        if (Array.isArray(generalEducation) && generalEducation.some(g => g.code.toUpperCase() === norm)) return 'GED Optional';
+        if (typeof uiuGedCompulsory !== 'undefined' && uiuGedCompulsory.some(g => g.code.toUpperCase() === norm)) return 'GED Compulsory';
+        if (typeof electiveTracks === 'object') {
+            const matchedTracks = Object.entries(electiveTracks)
+                .filter(([, list]) => list.some(c => c.code.toUpperCase() === norm))
+                .map(([t]) => t);
+            if (matchedTracks.length > 0) {
+                if (majorTrack && matchedTracks.includes(majorTrack)) return 'Major Elective';
+                return 'Elective';
+            }
+        }
+        if (Object.values(uiuCurriculum).some(arr => arr.some(c => c.code.toUpperCase() === norm))) return 'Core';
+        return 'Custom';
+    }
+
+    function createDefaultOfficialRoadmap(major = ROADMAP_DEFAULT_MAJOR) {
+        const triKeys = Object.keys(uiuCurriculum);
+        const semesters = Array.from({ length: 12 }, (_, idx) => {
+            const key = triKeys[idx];
+            const list = (key && Array.isArray(uiuCurriculum[key])) ? uiuCurriculum[key] : [];
+            return list.map(c => ({
+                code: c.code,
+                title: c.title,
+                cr: Number(c.cr) || 3.0,
+                prereq: c.prereq || '',
+                category: classifyRoadmapCourse(c.code, major)
+            }));
+        });
+        return { major, semesters };
+    }
+
+    function sanitizeRoadmapEntry(raw, catalogMap, major) {
+        if (!raw) return null;
+        if (typeof raw === 'string') {
+            const code = raw.trim().slice(0, 24);
+            if (!code) return null;
+            if (isMajorPlaceholder(code)) return { code, title: code, cr: 3.0, prereq: '', category: 'Elective Slot' };
+            if (isGedPlaceholder(code)) return { code, title: 'General Education Optional', cr: 3.0, prereq: '', category: 'GED Slot' };
+            const found = catalogMap.get(code.toUpperCase());
+            if (found) {
+                return {
+                    code: found.code,
+                    title: found.title,
+                    cr: found.cr,
+                    prereq: found.prereq || '',
+                    category: classifyRoadmapCourse(found.code, major)
+                };
+            }
+            return { code, title: code, cr: 3.0, prereq: '', category: 'Custom' };
+        }
+        if (Array.isArray(raw)) {
+            const code = String(raw[0] || '').trim().slice(0, 24);
+            const title = String(raw[1] || code).trim().slice(0, 120);
+            const crRaw = parseFloat(raw[2]);
+            const cr = Number.isFinite(crRaw) && crRaw >= 0 && crRaw <= 15 ? Math.round(crRaw * 2) / 2 : 3.0;
+            if (!code) return null;
+            const found = catalogMap.get(code.toUpperCase());
+            return {
+                code,
+                title: title || found?.title || code,
+                cr,
+                prereq: found?.prereq || '',
+                category: classifyRoadmapCourse(code, major)
+            };
+        }
+        if (typeof raw === 'object') {
+            const code = String(raw.code || '').trim().slice(0, 24);
+            if (!code) return null;
+            const found = catalogMap.get(code.toUpperCase());
+            const crRaw = parseFloat(raw.cr);
+            const cr = Number.isFinite(crRaw) && crRaw >= 0 && crRaw <= 15 ? Math.round(crRaw * 2) / 2 : (found?.cr || 3.0);
+            return {
+                code,
+                title: String(raw.title || found?.title || code).trim().slice(0, 120),
+                cr,
+                prereq: String(raw.prereq || found?.prereq || '').trim().slice(0, 120),
+                category: classifyRoadmapCourse(code, major)
+            };
+        }
+        return null;
+    }
+
+    function encodeRoadmapSharePayload(stateObj = roadmapState) {
+        if (!stateObj) return '';
+        const catalogMap = new Map(getRoadmapAllCatalogCourses().map(c => [c.code.toUpperCase(), c]));
+        const compactSemesters = stateObj.semesters.map(sem => sem.map(c => {
+            const found = catalogMap.get(String(c.code || '').toUpperCase());
+            if ((found && found.title === c.title && Number(found.cr) === Number(c.cr)) || isMajorPlaceholder(c.code) || isGedPlaceholder(c.code)) {
+                return c.code;
+            }
+            return [c.code, c.title, c.cr];
+        }));
+        const payload = { v: 1, m: stateObj.major, s: compactSemesters };
+        const json = JSON.stringify(payload);
+        const bytes = new TextEncoder().encode(json);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function decodeRoadmapSharePayload(token) {
+        if (!token || typeof token !== 'string' || token.length > 16000) return null;
+        try {
+            const norm = token.replace(/-/g, '+').replace(/_/g, '/');
+            const pad = norm.length % 4 === 0 ? norm : norm + '='.repeat(4 - (norm.length % 4));
+            const bin = atob(pad);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            const data = JSON.parse(new TextDecoder().decode(bytes));
+            if (!data || !Array.isArray(data.s) || data.s.length === 0) return null;
+
+            const validMajors = Object.keys(electiveTracks);
+            const major = validMajors.includes(data.m) ? data.m : ROADMAP_DEFAULT_MAJOR;
+            const catalogMap = new Map(getRoadmapAllCatalogCourses().map(c => [c.code.toUpperCase(), c]));
+
+            const semesters = Array.from({ length: 12 }, (_, idx) => {
+                const rawList = Array.isArray(data.s[idx]) ? data.s[idx].slice(0, 24) : [];
+                return rawList.map(item => sanitizeRoadmapEntry(item, catalogMap, major)).filter(Boolean);
+            });
+            return { major, semesters };
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function buildRoadmapShareUrl() {
+        const encoded = encodeRoadmapSharePayload(roadmapState);
+        const base = window.location.origin && window.location.origin !== 'null'
+            ? `${window.location.origin}${window.location.pathname}`
+            : window.location.href.split('?')[0].split('#')[0];
+        return `${base}?tab=planner&roadmap=${encoded}`;
+    }
+
+    function persistRoadmapState() {
+        if (isViewingSharedRoadmap || !roadmapState) return;
+        try {
+            localStorage.setItem(UIU_ROADMAP_STORAGE_KEY, JSON.stringify(roadmapState));
+        } catch (e) {}
+    }
+
+    function loadSavedRoadmapState() {
+        const catalogMap = new Map(getRoadmapAllCatalogCourses().map(c => [c.code.toUpperCase(), c]));
+        try {
+            const raw = localStorage.getItem(UIU_ROADMAP_STORAGE_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && Array.isArray(parsed.semesters) && parsed.semesters.length === 12) {
+                    const major = Object.keys(electiveTracks).includes(parsed.major) ? parsed.major : ROADMAP_DEFAULT_MAJOR;
+                    return {
+                        major,
+                        semesters: parsed.semesters.map(list =>
+                            (Array.isArray(list) ? list : []).map(it => sanitizeRoadmapEntry(it, catalogMap, major)).filter(Boolean)
+                        )
+                    };
+                }
+            }
+        } catch (e) {}
+        return createDefaultOfficialRoadmap(ROADMAP_DEFAULT_MAJOR);
+    }
+
+    function computeRoadmapMetrics() {
+        const major = roadmapState?.major || ROADMAP_DEFAULT_MAJOR;
+        const majorSet = new Set((electiveTracks[major] || []).map(c => c.code.toUpperCase()));
+        const allElectiveSet = new Set(Object.values(electiveTracks).flat().map(c => c.code.toUpperCase()));
+        const gedOptSet = new Set((generalEducation || []).map(c => c.code.toUpperCase()));
+
+        let totalCredits = 0;
+        let totalCourses = 0;
+        let activeSemesters = 0;
+        let majorElectiveCount = 0;
+        let anyElectiveCount = 0;
+        let gedOptCount = 0;
+        const seenMajorCodes = new Set();
+        const seenAnyElectiveCodes = new Set();
+        const seenGedCodes = new Set();
+        const semesterCredits = [];
+
+        (roadmapState?.semesters || []).forEach(sem => {
+            let semCr = 0;
+            if (sem.length > 0) activeSemesters++;
+            sem.forEach(c => {
+                const cr = Number(c.cr) || 0;
+                semCr += cr;
+                totalCredits += cr;
+                totalCourses++;
+                const codeUp = String(c.code || '').toUpperCase();
+                if (majorSet.has(codeUp) && !seenMajorCodes.has(codeUp)) {
+                    seenMajorCodes.add(codeUp);
+                    majorElectiveCount++;
+                }
+                if (allElectiveSet.has(codeUp) && !seenAnyElectiveCodes.has(codeUp)) {
+                    seenAnyElectiveCodes.add(codeUp);
+                    anyElectiveCount++;
+                }
+                if (gedOptSet.has(codeUp) && !seenGedCodes.has(codeUp)) {
+                    seenGedCodes.add(codeUp);
+                    gedOptCount++;
+                }
+            });
+            semesterCredits.push(semCr);
+        });
+
+        return {
+            totalCredits,
+            totalCourses,
+            activeSemesters,
+            majorElectiveCount,
+            anyElectiveCount,
+            gedOptCount,
+            semesterCredits
+        };
+    }
+
+    function renderRoadmapPlanner() {
+        const grid = document.getElementById('roadmapGrid');
+        const statsBar = document.getElementById('roadmapStatsBar');
+        const majorSel = document.getElementById('roadmapMajorSelect');
+        const majorStatus = document.getElementById('roadmapMajorStatus');
+        const sharedBanner = document.getElementById('roadmapSharedBanner');
+        const sharedSummary = document.getElementById('roadmapSharedSummary');
+        if (!grid || !roadmapState) return;
+
+        if (majorSel && Object.keys(electiveTracks).includes(roadmapState.major)) {
+            majorSel.value = roadmapState.major;
+        }
+
+        const metrics = computeRoadmapMetrics();
+        const pct = Math.min(100, Math.round((metrics.totalCredits / 141) * 100));
+        const majorQualified = metrics.majorElectiveCount >= 4;
+
+        if (majorStatus) {
+            majorStatus.textContent = majorQualified
+                ? `✓ ${metrics.majorElectiveCount} / 4 courses (Major Qualified)`
+                : `${metrics.majorElectiveCount} / 4 courses (need ${4 - metrics.majorElectiveCount} more)`;
+            majorStatus.style.color = majorQualified ? '#059669' : 'var(--primary-color)';
+        }
+
+        if (sharedBanner) {
+            sharedBanner.classList.toggle('is-visible', isViewingSharedRoadmap);
+            if (isViewingSharedRoadmap && sharedSummary) {
+                sharedSummary.textContent = `${roadmapState.major} · ${metrics.totalCredits.toFixed(1)} Cr (${metrics.totalCourses} courses)`;
+            }
+        }
+
+        if (statsBar) {
+            const avgCr = metrics.activeSemesters > 0 ? (metrics.totalCredits / metrics.activeSemesters).toFixed(1) : '0.0';
+            statsBar.innerHTML = `
+                <div class="roadmap-stat-box">
+                    <div class="r-label">Total Planned Credits</div>
+                    <div class="r-value" style="color: ${metrics.totalCredits >= 141 ? '#059669' : 'var(--primary-color)'};">${metrics.totalCredits.toFixed(1)} / 141.0 Cr</div>
+                    <div class="roadmap-progress-track"><div class="roadmap-progress-fill" style="width:${pct}%"></div></div>
+                    <div class="r-sub">${metrics.totalCourses} courses · ${pct}% of degree</div>
+                </div>
+                <div class="roadmap-stat-box">
+                    <div class="r-label">Per-Semester Pace</div>
+                    <div class="r-value">${metrics.activeSemesters} / 12 Semesters</div>
+                    <div class="r-sub">Average ${avgCr} Cr per active semester</div>
+                </div>
+                <div class="roadmap-stat-box">
+                    <div class="r-label">Selected Major Electives</div>
+                    <div class="r-value" style="color: ${majorQualified ? '#059669' : 'var(--text-main)'};">${metrics.majorElectiveCount} / 4 (${metrics.anyElectiveCount} / 5 total)</div>
+                    <div class="r-sub">${escapeHtml(roadmapState.major)}</div>
+                </div>
+                <div class="roadmap-stat-box">
+                    <div class="r-label">GED Optional Chosen</div>
+                    <div class="r-value">${metrics.gedOptCount} / 3 Courses</div>
+                    <div class="r-sub">${(metrics.gedOptCount * 3).toFixed(1)} / 9.0 Cr selected</div>
+                </div>
+            `;
+        }
+
+        grid.innerHTML = '';
+        roadmapState.semesters.forEach((semCourses, semIdx) => {
+            const semCr = metrics.semesterCredits[semIdx] || 0;
+            const card = document.createElement('div');
+            card.className = 'tri-card roadmap-sem-card scroll-reveal is-revealed';
+
+            const listItemsHTML = semCourses.length === 0
+                ? `<div style="padding: 14px 4px; text-align: center; font-size: 0.8rem; color: var(--text-muted);">No courses yet. Click <strong>+ Course</strong> or <strong>+ Major</strong> below.</div>`
+                : semCourses.map((c, cIdx) => {
+                    const cat = classifyRoadmapCourse(c.code, roadmapState.major);
+                    const isMajSlot = isMajorPlaceholder(c.code);
+                    const isGedSlot = isGedPlaceholder(c.code);
+                    const pillCls = cat === 'Major Elective' ? 'is-major' : (cat.startsWith('GED') ? 'is-ged' : '');
+                    const slotAction = isMajSlot
+                        ? `<button type="button" class="roadmap-placeholder-btn" onclick="openRoadmapAddModal(${semIdx}, 'ELECTIVE', ${cIdx})">Pick Major Elective →</button>`
+                        : (isGedSlot
+                            ? `<button type="button" class="roadmap-placeholder-btn" onclick="openRoadmapAddModal(${semIdx}, 'GED', ${cIdx})">Pick GED →</button>`
+                            : `<span class="roadmap-cat-pill ${pillCls}">${escapeHtml(cat)}</span>`);
+
+                    return `
+                        <li class="tri-course-item roadmap-item-row">
+                            <div class="roadmap-item-main">
+                                <div><strong>${escapeHtml(c.code)}</strong> ${escapeHtml(c.title)}</div>
+                                <div class="roadmap-item-badges">
+                                    <span class="badge-credit">${Number(c.cr).toFixed(1)} Cr</span>
+                                    ${slotAction}
+                                </div>
+                                ${c.prereq ? `<div class="planner-prereq">Prereq: ${escapeHtml(c.prereq)}</div>` : ''}
+                            </div>
+                            <div class="roadmap-item-actions">
+                                <button type="button" class="roadmap-mini-btn" title="Move to Trimester ${semIdx}" ${semIdx === 0 ? 'disabled' : ''} onclick="moveRoadmapCourse(${semIdx}, ${cIdx}, -1)">‹</button>
+                                <button type="button" class="roadmap-mini-btn" title="Move to Trimester ${semIdx + 2}" ${semIdx === 11 ? 'disabled' : ''} onclick="moveRoadmapCourse(${semIdx}, ${cIdx}, 1)">›</button>
+                                <button type="button" class="roadmap-mini-btn is-remove" title="Remove course" onclick="removeRoadmapCourse(${semIdx}, ${cIdx})">✕</button>
+                            </div>
+                        </li>`;
+                }).join('');
+
+            card.innerHTML = `
+                <div>
+                    <div class="tri-header">
+                        <span>Trimester ${semIdx + 1}</span>
+                        <span class="badge-credit">${semCr.toFixed(1)} Cr · ${semCourses.length}</span>
+                    </div>
+                    <ul class="tri-course-list">${listItemsHTML}</ul>
+                </div>
+                <div class="roadmap-card-footer">
+                    <button type="button" class="btn-action" onclick="openRoadmapAddModal(${semIdx}, 'ALL')">+ Course</button>
+                    <button type="button" class="btn-action" onclick="openRoadmapAddModal(${semIdx}, 'ELECTIVE')">+ Major</button>
+                </div>
+            `;
+            grid.appendChild(card);
+        });
+
+        const urlBox = document.getElementById('roadmapShareUrlBox');
+        const urlInput = document.getElementById('roadmapShareUrlInput');
+        if (urlBox && urlBox.classList.contains('is-open') && urlInput) {
+            urlInput.value = buildRoadmapShareUrl();
+        }
+    }
+
+    function initRoadmapPlanner(forceFromStorage = false) {
+        if (!roadmapState || forceFromStorage) {
+            const urlParams = new URLSearchParams(window.location.search);
+            const sharedToken = urlParams.get('roadmap');
+            if (sharedToken && !forceFromStorage) {
+                const decoded = decodeRoadmapSharePayload(sharedToken);
+                if (decoded) {
+                    roadmapState = decoded;
+                    isViewingSharedRoadmap = true;
+                }
+            }
+            if (!roadmapState || forceFromStorage) {
+                isViewingSharedRoadmap = false;
+                roadmapState = loadSavedRoadmapState();
+            }
+        }
+        renderRoadmapPlanner();
+    }
+
+    function onRoadmapMajorChange() {
+        const sel = document.getElementById('roadmapMajorSelect');
+        if (!sel || !roadmapState) return;
+        roadmapState.major = sel.value;
+        persistRoadmapState();
+        renderRoadmapPlanner();
+    }
+
+    function moveRoadmapCourse(semIdx, courseIdx, delta) {
+        const targetSem = semIdx + delta;
+        if (!roadmapState || targetSem < 0 || targetSem > 11) return;
+        const [course] = roadmapState.semesters[semIdx].splice(courseIdx, 1);
+        if (!course) return;
+        roadmapState.semesters[targetSem].push(course);
+        persistRoadmapState();
+        renderRoadmapPlanner();
+    }
+
+    function removeRoadmapCourse(semIdx, courseIdx) {
+        if (!roadmapState || !roadmapState.semesters[semIdx]) return;
+        roadmapState.semesters[semIdx].splice(courseIdx, 1);
+        persistRoadmapState();
+        renderRoadmapPlanner();
+    }
+
+    function resetRoadmapToOfficial() {
+        const chosenMajor = document.getElementById('roadmapMajorSelect')?.value || roadmapState?.major || ROADMAP_DEFAULT_MAJOR;
+        isViewingSharedRoadmap = false;
+        roadmapState = createDefaultOfficialRoadmap(chosenMajor);
+        persistRoadmapState();
+        renderRoadmapPlanner();
+    }
+
+    function clearCustomRoadmap() {
+        if (!confirm('Clear all courses from your 12-semester roadmap?')) return;
+        const chosenMajor = document.getElementById('roadmapMajorSelect')?.value || roadmapState?.major || ROADMAP_DEFAULT_MAJOR;
+        isViewingSharedRoadmap = false;
+        roadmapState = { major: chosenMajor, semesters: Array.from({ length: 12 }, () => []) };
+        persistRoadmapState();
+        renderRoadmapPlanner();
+    }
+
+    function saveSharedRoadmapAsMine() {
+        if (!roadmapState) return;
+        isViewingSharedRoadmap = false;
+        persistRoadmapState();
+        try {
+            const url = new URL(window.location.href);
+            url.searchParams.delete('roadmap');
+            window.history.replaceState({}, '', url.toString());
+        } catch (e) {}
+        renderRoadmapPlanner();
+    }
+
+    function exitSharedRoadmapView() {
+        try {
+            const url = new URL(window.location.href);
+            url.searchParams.delete('roadmap');
+            window.history.replaceState({}, '', url.toString());
+        } catch (e) {}
+        roadmapState = null;
+        initRoadmapPlanner(true);
+    }
+
+    // --- ROADMAP ADD COURSE / MAJOR ELECTIVE MODAL ---
+    function openRoadmapAddModal(semIdx, mode = 'ALL', replaceIdx = null) {
+        const modal = document.getElementById('roadmap-course-modal');
+        const titleEl = document.getElementById('roadmapModalTitle');
+        const searchEl = document.getElementById('roadmapModalSearch');
+        const trackSel = document.getElementById('roadmapModalTrackSelect');
+        if (!modal) return;
+
+        roadmapModalTarget = { semIdx, replaceIdx, mode };
+        roadmapModalFilter = mode || 'ALL';
+
+        if (titleEl) {
+            if (replaceIdx !== null && roadmapState?.semesters[semIdx]?.[replaceIdx]) {
+                const slotCode = roadmapState.semesters[semIdx][replaceIdx].code;
+                titleEl.textContent = mode === 'ELECTIVE'
+                    ? `🔬 Choose Major Elective for ${slotCode} (Trimester ${semIdx + 1})`
+                    : `🏛️ Choose Course for ${slotCode} (Trimester ${semIdx + 1})`;
+            } else {
+                titleEl.textContent = mode === 'ELECTIVE'
+                    ? `🔬 Add Major Elective to Trimester ${semIdx + 1}`
+                    : `➕ Add Course to Trimester ${semIdx + 1}`;
+            }
+        }
+
+        if (trackSel) {
+            trackSel.value = mode === 'ELECTIVE' ? (roadmapState?.major || 'ALL') : 'ALL';
+        }
+        if (searchEl) searchEl.value = '';
+
+        document.querySelectorAll('#roadmap-course-modal .search-modal-filter-pill').forEach(btn => {
+            btn.classList.toggle('active', btn.getAttribute('data-rm-filter') === roadmapModalFilter);
+        });
+
+        renderRoadmapModalList();
+        modal.classList.add('is-open');
+        if (searchEl) setTimeout(() => searchEl.focus(), 60);
+    }
+
+    function closeRoadmapAddModal() {
+        const modal = document.getElementById('roadmap-course-modal');
+        if (modal) modal.classList.remove('is-open');
+    }
+
+    function setRoadmapModalFilter(filterType, btnEl) {
+        roadmapModalFilter = filterType;
+        document.querySelectorAll('#roadmap-course-modal .search-modal-filter-pill').forEach(b => b.classList.remove('active'));
+        if (btnEl) btnEl.classList.add('active');
+        const trackSel = document.getElementById('roadmapModalTrackSelect');
+        if (trackSel && filterType === 'ELECTIVE' && trackSel.value === 'ALL' && roadmapState?.major) {
+            trackSel.value = roadmapState.major;
+        }
+        renderRoadmapModalList();
+    }
+
+    function onRoadmapModalTrackChange() {
+        const trackSel = document.getElementById('roadmapModalTrackSelect');
+        if (trackSel && trackSel.value !== 'ALL' && roadmapModalFilter === 'ALL') {
+            roadmapModalFilter = 'ELECTIVE';
+            document.querySelectorAll('#roadmap-course-modal .search-modal-filter-pill').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-rm-filter') === 'ELECTIVE');
+            });
+        }
+        renderRoadmapModalList();
+    }
+
+    function renderRoadmapModalList() {
+        const resultsEl = document.getElementById('roadmapModalResults');
+        const searchEl = document.getElementById('roadmapModalSearch');
+        const trackSel = document.getElementById('roadmapModalTrackSelect');
+        if (!resultsEl) return;
+
+        const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
+        const track = trackSel ? trackSel.value : 'ALL';
+
+        const placedSemesterByCode = new Map();
+        (roadmapState?.semesters || []).forEach((sem, sIdx) => {
+            sem.forEach(c => placedSemesterByCode.set(String(c.code).toUpperCase(), sIdx + 1));
+        });
+
+        let list = getRoadmapAllCatalogCourses();
+        if (roadmapModalFilter === 'ELECTIVE') {
+            list = list.filter(c => c.tracks && c.tracks.length > 0 && (track === 'ALL' || c.tracks.includes(track)));
+        } else if (roadmapModalFilter === 'GED') {
+            list = list.filter(c => c.category === 'GED Optional' || c.category === 'GED Compulsory');
+        } else if (roadmapModalFilter === 'CORE') {
+            list = list.filter(c => c.category === 'Core');
+        } else if (roadmapModalFilter === 'FYDP') {
+            list = list.filter(c => c.category === 'FYDP');
+        } else if (track !== 'ALL') {
+            list = list.filter(c => c.tracks && c.tracks.includes(track));
+        }
+
+        if (q) {
+            const qCompact = q.replace(/\s+/g, '');
+            list = list.filter(c =>
+                c.code.toLowerCase().includes(q) ||
+                c.code.toLowerCase().replace(/\s+/g, '').includes(qCompact) ||
+                c.title.toLowerCase().includes(q) ||
+                (c.prereq && c.prereq.toLowerCase().includes(q)) ||
+                (c.tracks && c.tracks.some(t => t.toLowerCase().includes(q)))
+            );
+        }
+
+        if (list.length === 0) {
+            resultsEl.innerHTML = `<div style="text-align:center; padding: 20px; color: var(--text-muted); font-size: 0.86rem;">No catalog course matched. You can still add any custom course below.</div>`;
+            return;
+        }
+
+        resultsEl.innerHTML = '';
+        list.slice(0, 80).forEach(c => {
+            const existingSem = placedSemesterByCode.get(c.code.toUpperCase());
+            const isTargetSem = existingSem === (roadmapModalTarget.semIdx + 1);
+            const trackTag = c.tracks && c.tracks.length ? `Track: ${c.tracks.join(', ')}` : c.category;
+            const row = document.createElement('div');
+            row.className = 'course-card-mini';
+            row.onclick = () => addCatalogCourseToRoadmap(c.code);
+
+            const left = document.createElement('div');
+            left.style.flex = '1';
+            left.style.minWidth = '0';
+
+            const titleLine = document.createElement('div');
+            const strong = document.createElement('strong');
+            strong.textContent = `${c.code} · ${c.title}`;
+            titleLine.appendChild(strong);
+
+            const metaLine = document.createElement('div');
+            metaLine.className = 'planner-prereq';
+            metaLine.textContent = [
+                `${Number(c.cr).toFixed(1)} Cr`,
+                trackTag,
+                c.prereq ? `Prereq: ${c.prereq}` : '',
+                existingSem ? `In Trimester ${existingSem}` : ''
+            ].filter(Boolean).join(' · ');
+
+            left.append(titleLine, metaLine);
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn-action ' + (isTargetSem ? '' : 'btn-primary-solid');
+            btn.style.padding = '4px 10px';
+            btn.style.fontSize = '0.76rem';
+            btn.textContent = roadmapModalTarget.replaceIdx !== null ? 'Select' : (isTargetSem ? '✓ Added' : '+ Add');
+
+            row.append(left, btn);
+            resultsEl.appendChild(row);
+        });
+    }
+
+    function addCatalogCourseToRoadmap(code) {
+        if (!roadmapState) return;
+        const catalogMap = new Map(getRoadmapAllCatalogCourses().map(c => [c.code.toUpperCase(), c]));
+        const found = catalogMap.get(String(code || '').toUpperCase());
+        if (!found) return;
+
+        const { semIdx, replaceIdx } = roadmapModalTarget;
+        const targetSem = roadmapState.semesters[semIdx];
+        if (!targetSem) return;
+
+        const entry = {
+            code: found.code,
+            title: found.title,
+            cr: found.cr,
+            prereq: found.prereq || '',
+            category: classifyRoadmapCourse(found.code, roadmapState.major)
+        };
+
+        if (replaceIdx !== null && targetSem[replaceIdx]) {
+            targetSem[replaceIdx] = entry;
+            closeRoadmapAddModal();
+        } else {
+            if (targetSem.some(x => x.code.toUpperCase() === entry.code.toUpperCase())) {
+                alert(`${entry.code} is already in Trimester ${semIdx + 1}.`);
+                return;
+            }
+            targetSem.push(entry);
+        }
+
+        persistRoadmapState();
+        renderRoadmapPlanner();
+        if (document.getElementById('roadmap-course-modal')?.classList.contains('is-open')) {
+            renderRoadmapModalList();
+        }
+    }
+
+    function addCustomCourseToRoadmap() {
+        const codeEl = document.getElementById('roadmapCustomCode');
+        const titleEl = document.getElementById('roadmapCustomTitle');
+        const crEl = document.getElementById('roadmapCustomCr');
+        if (!roadmapState || !codeEl || !titleEl) return;
+
+        const code = codeEl.value.trim().toUpperCase().slice(0, 24);
+        const title = titleEl.value.trim().slice(0, 120) || code;
+        const crRaw = parseFloat(crEl?.value);
+        const cr = Number.isFinite(crRaw) && crRaw >= 0.5 && crRaw <= 12 ? Math.round(crRaw * 2) / 2 : 3.0;
+
+        if (!code) {
+            alert('Please enter a course code (e.g. CSE 4199).');
+            codeEl.focus();
+            return;
+        }
+
+        const { semIdx, replaceIdx } = roadmapModalTarget;
+        const targetSem = roadmapState.semesters[semIdx];
+        if (!targetSem) return;
+
+        const entry = {
+            code,
+            title,
+            cr,
+            prereq: '',
+            category: classifyRoadmapCourse(code, roadmapState.major)
+        };
+
+        if (replaceIdx !== null && targetSem[replaceIdx]) {
+            targetSem[replaceIdx] = entry;
+        } else {
+            targetSem.push(entry);
+        }
+
+        codeEl.value = '';
+        titleEl.value = '';
+        if (crEl) crEl.value = '3.0';
+        persistRoadmapState();
+        renderRoadmapPlanner();
+        closeRoadmapAddModal();
+    }
+
+    function copyRoadmapShareLink() {
+        const url = buildRoadmapShareUrl();
+        const box = document.getElementById('roadmapShareUrlBox');
+        const input = document.getElementById('roadmapShareUrlInput');
+        const status = document.getElementById('roadmapShareStatus');
+        if (input) input.value = url;
+        if (box) box.classList.add('is-open');
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).then(() => {
+                if (status) status.textContent = '✅ Link copied!';
+            }).catch(() => {
+                if (status) status.textContent = 'Share Link ready (select & copy):';
+            });
+        } else if (status) {
+            status.textContent = 'Share Link ready (select & copy):';
+        }
+    }
+
+    function copyRoadmapShareUrlInput() {
+        const input = document.getElementById('roadmapShareUrlInput');
+        const status = document.getElementById('roadmapShareStatus');
+        if (!input) return;
+        input.select();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(input.value).then(() => {
+                if (status) status.textContent = '✅ Link copied!';
+            }).catch(() => {});
+        }
+    }
+
+    // --- ZERO-DEPENDENCY OOXML EXCEL (.XLSX) GENERATOR ---
+    const XLSX_CRC32_TABLE = (() => {
+        const t = new Uint32Array(256);
+        for (let i = 0; i < 256; i++) {
+            let c = i;
+            for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+            t[i] = c >>> 0;
+        }
+        return t;
+    })();
+
+    function crc32Bytes(bytes) {
+        let crc = 0xffffffff;
+        for (let i = 0; i < bytes.length; i++) {
+            crc = XLSX_CRC32_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+        }
+        return (crc ^ 0xffffffff) >>> 0;
+    }
+
+    function escapeXmlText(val) {
+        return String(val ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&apos;');
+    }
+
+    function safeExcelCellString(val) {
+        const s = String(val ?? '');
+        return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    }
+
+    function colIndexToLetters(idx) {
+        let n = idx + 1, out = '';
+        while (n > 0) {
+            const rem = (n - 1) % 26;
+            out = String.fromCharCode(65 + rem) + out;
+            n = Math.floor((n - 1) / 26);
+        }
+        return out;
+    }
+
+    function buildXmlCell(rowIdx1, colIdx0, cell) {
+        const ref = `${colIndexToLetters(colIdx0)}${rowIdx1}`;
+        const styleAttr = cell.s ? ` s="${cell.s}"` : '';
+        if (cell.f) {
+            const valPart = cell.v !== undefined ? `<v>${Number(cell.v)}</v>` : '';
+            return `<c r="${ref}"${styleAttr}><f>${escapeXmlText(cell.f)}</f>${valPart}</c>`;
+        }
+        if (cell.t === 'n') {
+            return `<c r="${ref}" t="n"${styleAttr}><v>${Number(cell.v) || 0}</v></c>`;
+        }
+        return `<c r="${ref}" t="inlineStr"${styleAttr}><is><t>${escapeXmlText(safeExcelCellString(cell.v))}</t></is></c>`;
+    }
+
+    function buildWorksheetXml(rows, colWidths) {
+        const colsXml = colWidths && colWidths.length
+            ? `<cols>${colWidths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`
+            : '';
+        const rowsXml = rows.map((cells, rIdx) => {
+            const r1 = rIdx + 1;
+            const cellsXml = cells.map((c, cIdx) => c ? buildXmlCell(r1, cIdx, c) : '').join('');
+            return `<row r="${r1}">${cellsXml}</row>`;
+        }).join('');
+        return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+            `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${colsXml}<sheetData>${rowsXml}</sheetData></worksheet>`;
+    }
+
+    function buildZipArchiveBlob(entries) {
+        const enc = new TextEncoder();
+        const localParts = [];
+        const centralParts = [];
+        let offset = 0;
+
+        for (const entry of entries) {
+            const nameBytes = enc.encode(entry.name);
+            const dataBytes = typeof entry.data === 'string' ? enc.encode(entry.data) : entry.data;
+            const crc = crc32Bytes(dataBytes);
+
+            const lf = new Uint8Array(30 + nameBytes.length);
+            const lv = new DataView(lf.buffer);
+            lv.setUint32(0, 0x04034b50, true);
+            lv.setUint16(4, 20, true);
+            lv.setUint16(6, 0x0800, true);
+            lv.setUint16(8, 0, true);
+            lv.setUint16(10, 0, true);
+            lv.setUint16(12, 0x5421, true);
+            lv.setUint32(14, crc, true);
+            lv.setUint32(18, dataBytes.length, true);
+            lv.setUint32(22, dataBytes.length, true);
+            lv.setUint16(26, nameBytes.length, true);
+            lv.setUint16(28, 0, true);
+            lf.set(nameBytes, 30);
+
+            localParts.push(lf, dataBytes);
+
+            const cd = new Uint8Array(46 + nameBytes.length);
+            const cv = new DataView(cd.buffer);
+            cv.setUint32(0, 0x02014b50, true);
+            cv.setUint16(4, 20, true);
+            cv.setUint16(6, 20, true);
+            cv.setUint16(8, 0x0800, true);
+            cv.setUint16(10, 0, true);
+            cv.setUint16(12, 0, true);
+            cv.setUint16(14, 0x5421, true);
+            cv.setUint32(16, crc, true);
+            cv.setUint32(20, dataBytes.length, true);
+            cv.setUint32(24, dataBytes.length, true);
+            cv.setUint16(28, nameBytes.length, true);
+            cv.setUint16(30, 0, true);
+            cv.setUint16(32, 0, true);
+            cv.setUint16(34, 0, true);
+            cv.setUint16(36, 0, true);
+            cv.setUint32(38, 0, true);
+            cv.setUint32(42, offset, true);
+            cd.set(nameBytes, 46);
+
+            centralParts.push(cd);
+            offset += lf.length + dataBytes.length;
+        }
+
+        const cdSize = centralParts.reduce((s, p) => s + p.length, 0);
+        const eocd = new Uint8Array(22);
+        const ev = new DataView(eocd.buffer);
+        ev.setUint32(0, 0x06054b50, true);
+        ev.setUint16(4, 0, true);
+        ev.setUint16(6, 0, true);
+        ev.setUint16(8, entries.length, true);
+        ev.setUint16(10, entries.length, true);
+        ev.setUint32(12, cdSize, true);
+        ev.setUint32(16, offset, true);
+        ev.setUint16(20, 0, true);
+
+        return new Blob([...localParts, ...centralParts, eocd], {
+            type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        });
+    }
+
+    function buildRoadmapXlsxBlob() {
+        const metrics = computeRoadmapMetrics();
+        const shareUrl = buildRoadmapShareUrl();
+        const safeHttpUrl = /^https?:\/\//i.test(shareUrl) ? shareUrl : '';
+
+        // Sheet 1: 12-Semester Roadmap
+        const sheet1Rows = [
+            [{ v: 'UIU B.Sc. in CSE — 12-Semester Course Roadmap', s: 1 }],
+            [{ v: 'Target Major Track', s: 3 }, { v: roadmapState.major, s: 1 }, null, { v: 'Total Credits', s: 3 }, { t: 'n', v: metrics.totalCredits, s: 5 }],
+            [{ v: 'Website Share Link', s: 3 }, safeHttpUrl ? { f: `HYPERLINK("${safeHttpUrl.replace(/"/g, '""')}","Open Interactive Roadmap on UIU ToolKits")`, v: 0, s: 6 } : { v: shareUrl, s: 0 }],
+            [],
+            [
+                { v: 'Semester', s: 2 },
+                { v: 'Course Code', s: 2 },
+                { v: 'Course Title', s: 2 },
+                { v: 'Credits', s: 2 },
+                { v: 'Category', s: 2 },
+                { v: 'Prerequisite', s: 2 }
+            ]
+        ];
+
+        const subtotalRowNums = [];
+        roadmapState.semesters.forEach((sem, idx) => {
+            const semName = `Trimester ${idx + 1}`;
+            const startRow1 = sheet1Rows.length + 1;
+            if (sem.length === 0) {
+                sheet1Rows.push([
+                    { v: semName, s: 0 },
+                    { v: '—', s: 0 },
+                    { v: 'No courses scheduled', s: 0 },
+                    { t: 'n', v: 0, s: 4 },
+                    { v: 'Empty', s: 0 },
+                    { v: '', s: 0 }
+                ]);
+            } else {
+                sem.forEach(c => {
+                    sheet1Rows.push([
+                        { v: semName, s: 0 },
+                        { v: c.code, s: 1 },
+                        { v: c.title, s: 0 },
+                        { t: 'n', v: Number(c.cr) || 0, s: 4 },
+                        { v: classifyRoadmapCourse(c.code, roadmapState.major), s: 0 },
+                        { v: c.prereq || '', s: 0 }
+                    ]);
+                });
+            }
+            const endRow1 = sheet1Rows.length;
+            const subRow1 = sheet1Rows.length + 1;
+            subtotalRowNums.push(subRow1);
+            sheet1Rows.push([
+                { v: `${semName} Subtotal`, s: 3 },
+                { v: `${sem.length} courses`, s: 3 },
+                { v: '', s: 3 },
+                { f: `SUM(D${startRow1}:D${endRow1})`, v: metrics.semesterCredits[idx] || 0, s: 5 },
+                { v: '', s: 3 },
+                { v: '', s: 3 }
+            ]);
+        });
+
+        sheet1Rows.push([]);
+        sheet1Rows.push([
+            { v: 'GRAND TOTAL (12 SEMESTERS)', s: 2 },
+            { v: `${metrics.totalCourses} courses`, s: 2 },
+            { v: 'Target Degree Requirement: 141.0 Cr', s: 2 },
+            { f: `SUM(${subtotalRowNums.map(r => 'D' + r).join(',')})`, v: metrics.totalCredits, s: 2 },
+            { v: `${metrics.majorElectiveCount}/4 Major`, s: 2 },
+            { v: `${metrics.gedOptCount}/3 GED Opt`, s: 2 }
+        ]);
+
+        // Sheet 2: Credit Summary
+        const sheet2Rows = [
+            [{ v: '12-Semester Credit Distribution Summary', s: 1 }],
+            [{ v: 'Target Major:', s: 3 }, { v: roadmapState.major, s: 1 }, { v: 'Major Electives:', s: 3 }, { v: `${metrics.majorElectiveCount} / 4`, s: 1 }],
+            [{ v: 'Shareable Link:', s: 3 }, { v: shareUrl, s: 0 }],
+            [],
+            [
+                { v: 'Semester', s: 2 },
+                { v: 'Courses', s: 2 },
+                { v: 'Semester Credits', s: 2 },
+                { v: 'Cumulative Credits', s: 2 }
+            ]
+        ];
+        let running = 0;
+        roadmapState.semesters.forEach((sem, idx) => {
+            const semCr = metrics.semesterCredits[idx] || 0;
+            running += semCr;
+            const r1 = sheet2Rows.length + 1;
+            sheet2Rows.push([
+                { v: `Trimester ${idx + 1}`, s: 0 },
+                { t: 'n', v: sem.length, s: 0 },
+                { t: 'n', v: semCr, s: 4 },
+                { f: idx === 0 ? `C${r1}` : `D${r1 - 1}+C${r1}`, v: running, s: 4 }
+            ]);
+        });
+        sheet2Rows.push([
+            { v: 'Total Planned', s: 3 },
+            { f: `SUM(B6:B17)`, v: metrics.totalCourses, s: 3 },
+            { f: `SUM(C6:C17)`, v: metrics.totalCredits, s: 5 },
+            { t: 'n', v: running, s: 5 }
+        ]);
+
+        const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+            `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+            `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
+            `<Default Extension="xml" ContentType="application/xml"/>` +
+            `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` +
+            `<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>` +
+            `<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>` +
+            `<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>` +
+            `</Types>`;
+
+        const relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+            `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+            `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>` +
+            `</Relationships>`;
+
+        const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+            `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
+            `<sheets>` +
+            `<sheet name="12-Semester Roadmap" sheetId="1" r:id="rId1"/>` +
+            `<sheet name="Credit Summary" sheetId="2" r:id="rId2"/>` +
+            `</sheets>` +
+            `</workbook>`;
+
+        const wbRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+            `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+            `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>` +
+            `<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>` +
+            `<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
+            `</Relationships>`;
+
+        const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+            `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+            `<numFmts count="1"><numFmt numFmtId="164" formatCode="0.0"/></numFmts>` +
+            `<fonts count="4">` +
+            `<font><sz val="11"/><name val="Calibri"/></font>` +
+            `<font><b/><sz val="11"/><name val="Calibri"/></font>` +
+            `<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>` +
+            `<font><u/><sz val="11"/><color rgb="FFEA580C"/><name val="Calibri"/></font>` +
+            `</fonts>` +
+            `<fills count="4">` +
+            `<fill><patternFill patternType="none"/></fill>` +
+            `<fill><patternFill patternType="gray125"/></fill>` +
+            `<fill><patternFill patternType="solid"><fgColor rgb="FFEA580C"/></patternFill></fill>` +
+            `<fill><patternFill patternType="solid"><fgColor rgb="FFFFF4EB"/></patternFill></fill>` +
+            `</fills>` +
+            `<borders count="2">` +
+            `<border><left/><right/><top/><bottom/><diagonal/></border>` +
+            `<border><left style="thin"><color rgb="FFE7DDD3"/></left><right style="thin"><color rgb="FFE7DDD3"/></right><top style="thin"><color rgb="FFE7DDD3"/></top><bottom style="thin"><color rgb="FFE7DDD3"/></bottom><diagonal/></border>` +
+            `</borders>` +
+            `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>` +
+            `<cellXfs count="7">` +
+            `<xf numFmtId="0" fontId="0" fillId="0" borderId="1" applyBorder="1"/>` +
+            `<xf numFmtId="0" fontId="1" fillId="0" borderId="1" applyFont="1" applyBorder="1"/>` +
+            `<xf numFmtId="0" fontId="2" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1"/>` +
+            `<xf numFmtId="0" fontId="1" fillId="3" borderId="1" applyFont="1" applyFill="1" applyBorder="1"/>` +
+            `<xf numFmtId="164" fontId="0" fillId="0" borderId="1" applyNumberFormat="1" applyBorder="1"/>` +
+            `<xf numFmtId="164" fontId="1" fillId="3" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>` +
+            `<xf numFmtId="0" fontId="3" fillId="0" borderId="1" applyFont="1" applyBorder="1"/>` +
+            `</cellXfs>` +
+            `</styleSheet>`;
+
+        return buildZipArchiveBlob([
+            { name: '[Content_Types].xml', data: contentTypesXml },
+            { name: '_rels/.rels', data: relsXml },
+            { name: 'xl/workbook.xml', data: workbookXml },
+            { name: 'xl/_rels/workbook.xml.rels', data: wbRelsXml },
+            { name: 'xl/styles.xml', data: stylesXml },
+            { name: 'xl/worksheets/sheet1.xml', data: buildWorksheetXml(sheet1Rows, [20, 15, 44, 10, 18, 28]) },
+            { name: 'xl/worksheets/sheet2.xml', data: buildWorksheetXml(sheet2Rows, [22, 12, 18, 20]) }
+        ]);
+    }
+
+    function exportRoadmapExcel() {
+        if (!roadmapState) return;
+        const blob = buildRoadmapXlsxBlob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'UIU_CSE_12_Semester_Roadmap.xlsx';
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
     }
 
     function loadFromPlanner() {
@@ -7459,6 +8606,15 @@ window.uiuFallOfferings = uiuFallOfferings;
         try { checkTodayEvents(); } catch(e) { console.error('checkTodayEvents failed:', e); }
         try { addCourseRow(); addCourseRow(); addCourseRow(); } catch(e) { console.error('addCourseRow failed:', e); }
         try { renderFullCalendar(); } catch(e) { console.error('renderFullCalendar failed:', e); }
+        try {
+            const params = new URLSearchParams(window.location.search);
+            const targetTab = params.get('tab');
+            if (params.has('roadmap')) {
+                switchTab('planner');
+            } else if (targetTab && document.getElementById(targetTab + '-section')) {
+                switchTab(targetTab);
+            }
+        } catch(e) {}
 
         document.addEventListener('click', e => {
             if (!e.target.closest('#courseSearch')) {
