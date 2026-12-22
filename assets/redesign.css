@@ -2499,6 +2499,104 @@ body.dark-mode .roadmap-cat-pill.is-ged {
     }
 }
 
+.roadmap-exam-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 0.82rem;
+    border: 1px solid var(--border-color);
+    background: var(--bg-subtle);
+    color: var(--text-main);
+}
+
+.roadmap-exam-summary.has-time-clash {
+    background: var(--clash-bg);
+    border-color: var(--clash-border);
+}
+
+.roadmap-exam-summary.has-sameday-clash {
+    background: var(--same-day-bg);
+    border-color: var(--same-day-border);
+}
+
+.roadmap-exam-summary.is-clean {
+    background: rgba(16, 185, 129, 0.08);
+    border-color: rgba(16, 185, 129, 0.28);
+}
+
+.roadmap-sem-clash-alert {
+    margin: 8px 0 6px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    font-size: 0.76rem;
+    line-height: 1.4;
+    border: 1px solid var(--same-day-border);
+    background: var(--same-day-bg);
+    color: var(--text-main);
+}
+
+.roadmap-sem-clash-alert.is-time {
+    border-color: var(--clash-border);
+    background: var(--clash-bg);
+}
+
+.roadmap-item-row.is-exam-time-clash {
+    background: var(--clash-bg);
+    border-left: 3px solid var(--accent-rose);
+    padding-left: 8px;
+    padding-right: 6px;
+    border-radius: var(--radius-sm);
+    margin: 3px 0;
+}
+
+.roadmap-item-row.is-exam-sameday {
+    background: var(--same-day-bg);
+    border-left: 3px solid var(--accent-amber);
+    padding-left: 8px;
+    padding-right: 6px;
+    border-radius: var(--radius-sm);
+    margin: 3px 0;
+}
+
+.roadmap-clash-pill {
+    font-size: 0.67rem;
+    font-family: var(--font-mono);
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-subtle);
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.roadmap-clash-pill.is-time {
+    color: var(--accent-rose);
+    border-color: var(--clash-border);
+    background: var(--clash-bg);
+}
+
+.roadmap-clash-pill.is-day {
+    color: var(--accent-amber);
+    border-color: var(--same-day-border);
+    background: var(--same-day-bg);
+}
+
+.roadmap-clash-pill.is-ok {
+    color: #059669;
+    border-color: rgba(16, 185, 129, 0.3);
+    background: rgba(16, 185, 129, 0.1);
+}
+
+body.dark-mode .roadmap-clash-pill.is-ok {
+    color: #34d399;
+}
+
 /* ==========================================================================
    MODALS & COMMAND PALETTE
    ========================================================================== */

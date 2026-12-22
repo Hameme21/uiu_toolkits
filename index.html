@@ -977,14 +977,17 @@
                                 <span id="roadmapMajorStatus" class="badge-credit">0 / 4 electives</span>
                             </div>
                             <div class="roadmap-actions-row">
+                                <button type="button" class="btn-action btn-primary-solid" id="btnToggleRoadmapExamCheck" onclick="toggleRoadmapExamCheck()" aria-pressed="true">📅 Exam Clash Check: ON</button>
                                 <button type="button" class="btn-action btn-export" onclick="exportRoadmapExcel()">📊 Export Excel (.xlsx)</button>
-                                <button type="button" class="btn-action btn-primary-solid" onclick="copyRoadmapShareLink()">🔗 Share Roadmap Link</button>
+                                <button type="button" class="btn-action" onclick="copyRoadmapShareLink()">🔗 Share Roadmap Link</button>
                                 <button type="button" class="btn-action" onclick="resetRoadmapToOfficial()">✨ Load Official 141 Cr</button>
                                 <button type="button" class="btn-action" onclick="clearCustomRoadmap()">🗑️ Clear All</button>
                             </div>
                         </div>
 
                         <div id="roadmapStatsBar" class="roadmap-stats-strip"></div>
+
+                        <div id="roadmapExamSummaryBar" class="roadmap-exam-summary is-clean" style="display: none;"></div>
 
                         <div id="roadmapShareUrlBox" class="roadmap-share-url-row">
                             <span id="roadmapShareStatus" style="font-size: 0.78rem; font-weight: 600; color: var(--primary-color);">Share Link:</span>
@@ -5836,8 +5839,125 @@ window.uiuFallOfferings = uiuFallOfferings;
     const ROADMAP_DEFAULT_MAJOR = 'AI and Data Science';
     let roadmapState = null; // { major: string, semesters: Array<Array<{code, title, cr, prereq?, category?, majorTrack?}>> }
     let isViewingSharedRoadmap = false;
+    let roadmapExamCheckEnabled = true;
     let roadmapModalTarget = { semIdx: 0, replaceIdx: null, mode: 'ALL' };
     let roadmapModalFilter = 'ALL';
+
+    function findRoutineMatchForCourse(code) {
+        const codeUp = String(code || '').trim().toUpperCase();
+        if (!codeUp || isGedPlaceholder(codeUp) || isMajorPlaceholder(codeUp) || !Array.isArray(rawRoutine)) return null;
+
+        const direct = rawRoutine.find(r => Array.isArray(r.codes) && r.codes.some(rc => rc.toUpperCase() === codeUp));
+        if (direct) {
+            return {
+                day: direct.day,
+                slots: (Array.isArray(direct.times) && direct.times.length) ? direct.times : [direct.time],
+                finalOnly: /final\s*only/i.test(direct.name || ''),
+                matchedVia: null
+            };
+        }
+
+        if (typeof uiuCourseEquivalences !== 'undefined' && Array.isArray(uiuCourseEquivalences)) {
+            const eq = uiuCourseEquivalences.find(e => e.mainCode.toUpperCase() === codeUp || e.eqCode.toUpperCase() === codeUp);
+            if (eq) {
+                const altCode = eq.mainCode.toUpperCase() === codeUp ? eq.eqCode.toUpperCase() : eq.mainCode.toUpperCase();
+                const eqMatch = rawRoutine.find(r => Array.isArray(r.codes) && r.codes.some(rc => rc.toUpperCase() === altCode));
+                if (eqMatch) {
+                    return {
+                        day: eqMatch.day,
+                        slots: (Array.isArray(eqMatch.times) && eqMatch.times.length) ? eqMatch.times : [eqMatch.time],
+                        finalOnly: /final\s*only/i.test(eqMatch.name || ''),
+                        matchedVia: altCode
+                    };
+                }
+            }
+        }
+        return null;
+    }
+
+    function analyzeSemesterExamClashes(courses) {
+        const byDay = new Map();
+        const bySlot = new Map();
+        const courseExamInfo = new Map(); // index -> { day, slots, finalOnly, matchedVia }
+        let matchedCount = 0;
+
+        (courses || []).forEach((c, idx) => {
+            const match = findRoutineMatchForCourse(c.code);
+            if (!match) return;
+            matchedCount++;
+            courseExamInfo.set(idx, match);
+
+            if (!byDay.has(match.day)) byDay.set(match.day, []);
+            byDay.get(match.day).push({ idx, code: c.code, title: c.title, slots: match.slots });
+
+            match.slots.forEach(s => {
+                const slotKey = `${match.day}-${s}`;
+                if (!bySlot.has(slotKey)) bySlot.set(slotKey, { day: match.day, slot: s, items: [] });
+                bySlot.get(slotKey).items.push({ idx, code: c.code, title: c.title });
+            });
+        });
+
+        const timeClashes = [];
+        const timeClashIndices = new Set();
+        for (const entry of bySlot.values()) {
+            if (entry.items.length > 1) {
+                timeClashes.push(entry);
+                entry.items.forEach(it => timeClashIndices.add(it.idx));
+            }
+        }
+
+        const sameDayClashes = [];
+        const sameDayIndices = new Set();
+        for (const [day, list] of byDay.entries()) {
+            if (list.length > 1) {
+                // Only add as separate same-day warning if there are courses on that day not solely duplicating a single time-clash pair
+                const nonSameSlot = list.some(a => list.some(b => a.idx !== b.idx && !a.slots.some(s => b.slots.includes(s))));
+                if (nonSameSlot) {
+                    sameDayClashes.push({ day, items: list });
+                    list.forEach(it => { if (!timeClashIndices.has(it.idx)) sameDayIndices.add(it.idx); });
+                }
+            }
+        }
+
+        return {
+            matchedCount,
+            timeClashes,
+            sameDayClashes,
+            timeClashIndices,
+            sameDayIndices,
+            courseExamInfo,
+            hasTimeClash: timeClashes.length > 0,
+            hasSameDay: sameDayClashes.length > 0
+        };
+    }
+
+    function toggleRoadmapExamCheck() {
+        roadmapExamCheckEnabled = !roadmapExamCheckEnabled;
+        renderRoadmapPlanner();
+        if (document.getElementById('roadmap-course-modal')?.classList.contains('is-open')) {
+            renderRoadmapModalList();
+        }
+    }
+
+    function openTrimesterInExamSolver(semIdx) {
+        if (!roadmapState || !roadmapState.semesters[semIdx]) return;
+        const semCourses = roadmapState.semesters[semIdx];
+        const loaded = [];
+        semCourses.forEach(c => {
+            const match = findRoutineMatchForCourse(c.code);
+            if (match) {
+                const rawItem = rawRoutine.find(r => r.day === match.day && r.codes.some(rc =>
+                    rc.toUpperCase() === c.code.toUpperCase() || (match.matchedVia && rc.toUpperCase() === match.matchedVia)
+                ));
+                if (rawItem && !loaded.some(x => x.codes[0] === rawItem.codes[0])) {
+                    loaded.push(rawItem);
+                }
+            }
+        });
+        myCourses = loaded;
+        renderSchedule();
+        switchTab('exam');
+    }
 
     function getRoadmapAllCatalogCourses() {
         const map = new Map();
@@ -6155,11 +6275,88 @@ window.uiuFallOfferings = uiuFallOfferings;
             `;
         }
 
+        const checkBtn = document.getElementById('btnToggleRoadmapExamCheck');
+        if (checkBtn) {
+            checkBtn.textContent = roadmapExamCheckEnabled ? '📅 Exam Clash Check: ON' : '📅 Check Exam Clashes';
+            checkBtn.setAttribute('aria-pressed', roadmapExamCheckEnabled ? 'true' : 'false');
+            checkBtn.classList.toggle('btn-primary-solid', roadmapExamCheckEnabled);
+        }
+
+        const semExamAnalyses = roadmapExamCheckEnabled
+            ? roadmapState.semesters.map(sem => analyzeSemesterExamClashes(sem))
+            : [];
+
+        const examSummaryBar = document.getElementById('roadmapExamSummaryBar');
+        if (examSummaryBar) {
+            if (!roadmapExamCheckEnabled) {
+                examSummaryBar.style.display = 'none';
+            } else {
+                examSummaryBar.style.display = 'flex';
+                const timeClashSems = [];
+                const sameDaySems = [];
+                semExamAnalyses.forEach((an, idx) => {
+                    if (an.hasTimeClash) timeClashSems.push(`Trimester ${idx + 1}`);
+                    else if (an.hasSameDay) sameDaySems.push(`Trimester ${idx + 1}`);
+                });
+
+                examSummaryBar.classList.remove('has-time-clash', 'has-sameday-clash', 'is-clean');
+                if (timeClashSems.length > 0) {
+                    examSummaryBar.classList.add('has-time-clash');
+                    examSummaryBar.innerHTML = `
+                        <div>⛔ <strong>Same-Time Exam Clash</strong> in ${escapeHtml(timeClashSems.join(', '))}${sameDaySems.length ? ` · ⚠️ Same-Day Exams in ${escapeHtml(sameDaySems.join(', '))}` : ''}</div>
+                        <span style="font-size: 0.76rem; color: var(--text-muted);">Using active Spring 2027 exam matrix (${rawRoutine.length} slots)</span>
+                    `;
+                } else if (sameDaySems.length > 0) {
+                    examSummaryBar.classList.add('has-sameday-clash');
+                    examSummaryBar.innerHTML = `
+                        <div>⚠️ <strong>Same-Day Exam Pressure</strong> in ${escapeHtml(sameDaySems.join(', '))} (0 same-time clashes)</div>
+                        <span style="font-size: 0.76rem; color: var(--text-muted);">Using active Spring 2027 exam matrix (${rawRoutine.length} slots)</span>
+                    `;
+                } else {
+                    examSummaryBar.classList.add('is-clean');
+                    examSummaryBar.innerHTML = `
+                        <div>✅ <strong>No Exam Clashes Found</strong> across all 12 trimesters (0 same-time · 0 same-day)</div>
+                        <span style="font-size: 0.76rem; color: var(--text-muted);">Using active Spring 2027 exam matrix (${rawRoutine.length} slots)</span>
+                    `;
+                }
+            }
+        }
+
         grid.innerHTML = '';
         roadmapState.semesters.forEach((semCourses, semIdx) => {
             const semCr = metrics.semesterCredits[semIdx] || 0;
             const card = document.createElement('div');
             card.className = 'tri-card roadmap-sem-card scroll-reveal is-revealed';
+            const examAn = roadmapExamCheckEnabled ? semExamAnalyses[semIdx] : null;
+
+            let semClashStatusBadge = '';
+            let semClashAlertHTML = '';
+            if (examAn && examAn.matchedCount > 0) {
+                if (examAn.hasTimeClash) {
+                    semClashStatusBadge = `<span class="roadmap-clash-pill is-time">⛔ Time Clash</span>`;
+                } else if (examAn.hasSameDay) {
+                    semClashStatusBadge = `<span class="roadmap-clash-pill is-day">⚠️ Same-Day</span>`;
+                } else {
+                    semClashStatusBadge = `<span class="roadmap-clash-pill is-ok">✓ No Clash</span>`;
+                }
+
+                if (examAn.hasTimeClash || examAn.hasSameDay) {
+                    const lines = [];
+                    examAn.timeClashes.forEach(tc => {
+                        lines.push(`<div>⛔ <strong>Same Time (Day ${tc.day}, T${tc.slot}):</strong> ${escapeHtml(tc.items.map(i => i.code).join(' & '))}</div>`);
+                    });
+                    examAn.sameDayClashes.forEach(sd => {
+                        lines.push(`<div>⚠️ <strong>Same Day (Day ${sd.day}):</strong> ${escapeHtml(sd.items.map(i => `${i.code} (${i.slots.map(s => 'T' + s).join('&')})`).join(', '))}</div>`);
+                    });
+                    semClashAlertHTML = `
+                        <div class="roadmap-sem-clash-alert ${examAn.hasTimeClash ? 'is-time' : ''}">
+                            ${lines.join('')}
+                            <div style="margin-top: 5px;">
+                                <button type="button" class="roadmap-placeholder-btn" onclick="openTrimesterInExamSolver(${semIdx})">Open in Exam Clash Solver ↗</button>
+                            </div>
+                        </div>`;
+                }
+            }
 
             const listItemsHTML = semCourses.length === 0
                 ? `<div style="padding: 14px 4px; text-align: center; font-size: 0.8rem; color: var(--text-muted);">No courses yet. Click <strong>+ Course</strong> or <strong>+ Major</strong> below.</div>`
@@ -6174,13 +6371,28 @@ window.uiuFallOfferings = uiuFallOfferings;
                             ? `<button type="button" class="roadmap-placeholder-btn" onclick="openRoadmapAddModal(${semIdx}, 'GED', ${cIdx})">Pick GED →</button>`
                             : `<span class="roadmap-cat-pill ${pillCls}">${escapeHtml(cat)}</span>`);
 
+                    let rowClashCls = '';
+                    let examSlotPill = '';
+                    if (examAn) {
+                        const info = examAn.courseExamInfo.get(cIdx);
+                        if (examAn.timeClashIndices.has(cIdx)) rowClashCls = 'is-exam-time-clash';
+                        else if (examAn.sameDayIndices.has(cIdx)) rowClashCls = 'is-exam-sameday';
+
+                        if (info) {
+                            const pillState = examAn.timeClashIndices.has(cIdx) ? 'is-time' : (examAn.sameDayIndices.has(cIdx) ? 'is-day' : '');
+                            const slotLabel = info.slots.map(s => 'T' + s).join('&');
+                            examSlotPill = `<span class="roadmap-clash-pill ${pillState}">Day ${info.day} · ${slotLabel}${info.finalOnly ? ' (Final)' : ''}</span>`;
+                        }
+                    }
+
                     return `
-                        <li class="tri-course-item roadmap-item-row">
+                        <li class="tri-course-item roadmap-item-row ${rowClashCls}">
                             <div class="roadmap-item-main">
                                 <div><strong>${escapeHtml(c.code)}</strong> ${escapeHtml(c.title)}</div>
                                 <div class="roadmap-item-badges">
                                     <span class="badge-credit">${Number(c.cr).toFixed(1)} Cr</span>
                                     ${slotAction}
+                                    ${examSlotPill}
                                 </div>
                                 ${c.prereq ? `<div class="planner-prereq">Prereq: ${escapeHtml(c.prereq)}</div>` : ''}
                             </div>
@@ -6196,8 +6408,12 @@ window.uiuFallOfferings = uiuFallOfferings;
                 <div>
                     <div class="tri-header">
                         <span>Trimester ${semIdx + 1}</span>
-                        <span class="badge-credit">${semCr.toFixed(1)} Cr · ${semCourses.length}</span>
+                        <div style="display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                            ${semClashStatusBadge}
+                            <span class="badge-credit">${semCr.toFixed(1)} Cr · ${semCourses.length}</span>
+                        </div>
                     </div>
+                    ${semClashAlertHTML}
                     <ul class="tri-course-list">${listItemsHTML}</ul>
                 </div>
                 <div class="roadmap-card-footer">
@@ -6407,10 +6623,38 @@ window.uiuFallOfferings = uiuFallOfferings;
         }
 
         resultsEl.innerHTML = '';
+        const baseTargetCourses = (roadmapState?.semesters[roadmapModalTarget.semIdx] || []).filter((_, i) => i !== roadmapModalTarget.replaceIdx);
         list.slice(0, 80).forEach(c => {
             const existingSem = placedSemesterByCode.get(c.code.toUpperCase());
             const isTargetSem = existingSem === (roadmapModalTarget.semIdx + 1);
             const trackTag = c.tracks && c.tracks.length ? `Track: ${c.tracks.join(', ')}` : c.category;
+
+            let modalClashBadge = null;
+            const candMatch = findRoutineMatchForCourse(c.code);
+            if (candMatch) {
+                const sameTimeWith = [];
+                const sameDayWith = [];
+                baseTargetCourses.forEach(tc => {
+                    if (tc.code.toUpperCase() === c.code.toUpperCase()) return;
+                    const tm = findRoutineMatchForCourse(tc.code);
+                    if (!tm || tm.day !== candMatch.day) return;
+                    if (tm.slots.some(s => candMatch.slots.includes(s))) sameTimeWith.push(tc.code);
+                    else sameDayWith.push(tc.code);
+                });
+
+                modalClashBadge = document.createElement('span');
+                if (sameTimeWith.length > 0) {
+                    modalClashBadge.className = 'roadmap-clash-pill is-time';
+                    modalClashBadge.textContent = `⛔ Same-Time Clash in T${roadmapModalTarget.semIdx + 1} (Day ${candMatch.day} ${candMatch.slots.map(s => 'T' + s).join('&')} with ${sameTimeWith.join(', ')})`;
+                } else if (sameDayWith.length > 0) {
+                    modalClashBadge.className = 'roadmap-clash-pill is-day';
+                    modalClashBadge.textContent = `⚠️ Same-Day Exam in T${roadmapModalTarget.semIdx + 1} (Day ${candMatch.day} with ${sameDayWith.join(', ')})`;
+                } else {
+                    modalClashBadge.className = 'roadmap-clash-pill is-ok';
+                    modalClashBadge.textContent = `📅 Exam: Day ${candMatch.day} ${candMatch.slots.map(s => 'T' + s).join('&')} · No clash`;
+                }
+            }
+
             const row = document.createElement('div');
             row.className = 'course-card-mini';
             row.onclick = () => addCatalogCourseToRoadmap(c.code);
@@ -6434,6 +6678,12 @@ window.uiuFallOfferings = uiuFallOfferings;
             ].filter(Boolean).join(' · ');
 
             left.append(titleLine, metaLine);
+            if (modalClashBadge) {
+                const badgeWrap = document.createElement('div');
+                badgeWrap.style.marginTop = '4px';
+                badgeWrap.appendChild(modalClashBadge);
+                left.appendChild(badgeWrap);
+            }
 
             const btn = document.createElement('button');
             btn.type = 'button';
