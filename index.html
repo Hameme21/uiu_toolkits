@@ -994,6 +994,7 @@
                             <span id="roadmapShareStatus" style="font-size: 0.78rem; font-weight: 600; color: var(--primary-color);">Share Link:</span>
                             <input type="text" id="roadmapShareUrlInput" readonly onclick="this.select()">
                             <button type="button" class="btn-action" onclick="copyRoadmapShareUrlInput()">📋 Copy</button>
+                            <button type="button" class="btn-action" onclick="openSharedRoadmapUrlPreview()" title="Open shared roadmap preview">🔗 Open</button>
                         </div>
                     </div>
 
@@ -6529,11 +6530,12 @@ window.uiuFallOfferings = uiuFallOfferings;
             const cr = Number.isFinite(crRaw) && crRaw >= 0 && crRaw <= 15 ? Math.round(crRaw * 2) / 2 : 3.0;
             if (!code) return null;
             const found = catalogMap.get(code.toUpperCase());
+            const prereq = String((raw.length > 3 ? raw[3] : '') || found?.prereq || '').trim().slice(0, 120);
             return {
                 code,
                 title: title || found?.title || code,
                 cr,
-                prereq: found?.prereq || '',
+                prereq,
                 category: classifyRoadmapCourse(code, major)
             };
         }
@@ -6559,12 +6561,17 @@ window.uiuFallOfferings = uiuFallOfferings;
         const catalogMap = new Map(getRoadmapAllCatalogCourses().map(c => [c.code.toUpperCase(), c]));
         const compactList = (arr) => (arr || []).map(c => {
             const found = catalogMap.get(String(c.code || '').toUpperCase());
-            if ((found && found.title === c.title && Number(found.cr) === Number(c.cr)) || isMajorPlaceholder(c.code) || isGedPlaceholder(c.code)) {
+            const cPrereq = String(c.prereq || '').trim();
+            const fPrereq = String(found?.prereq || '').trim();
+            if ((found && found.title === c.title && Number(found.cr) === Number(c.cr) && cPrereq === fPrereq) || isMajorPlaceholder(c.code) || isGedPlaceholder(c.code)) {
                 return c.code;
             }
-            return [c.code, c.title, c.cr];
+            return cPrereq && cPrereq !== fPrereq ? [c.code, c.title, c.cr, cPrereq] : [c.code, c.title, c.cr];
         });
         const compactSemesters = stateObj.semesters.map(compactList);
+        while (compactSemesters.length > 1 && compactSemesters[compactSemesters.length - 1].length === 0) {
+            compactSemesters.pop();
+        }
         const payload = { v: 1, m: stateObj.major, s: compactSemesters };
         if (Array.isArray(stateObj.completed) && stateObj.completed.length > 0) {
             payload.r = compactList(stateObj.completed);
@@ -6577,9 +6584,10 @@ window.uiuFallOfferings = uiuFallOfferings;
     }
 
     function decodeRoadmapSharePayload(token) {
-        if (!token || typeof token !== 'string' || token.length > 16000) return null;
+        if (!token || typeof token !== 'string' || token.length > 24000) return null;
         try {
-            const norm = token.replace(/-/g, '+').replace(/_/g, '/');
+            const cleaned = token.trim().replace(/\s+/g, '');
+            const norm = cleaned.replace(/-/g, '+').replace(/_/g, '/');
             const pad = norm.length % 4 === 0 ? norm : norm + '='.repeat(4 - (norm.length % 4));
             const bin = atob(pad);
             const bytes = new Uint8Array(bin.length);
@@ -6603,11 +6611,28 @@ window.uiuFallOfferings = uiuFallOfferings;
         }
     }
 
+    function getRoadmapShareTokenFromLocation() {
+        try {
+            const searchParams = new URLSearchParams(window.location.search || '');
+            const fromSearch = searchParams.get('roadmap');
+            if (fromSearch) return fromSearch;
+            const rawHash = String(window.location.hash || '').replace(/^#/, '');
+            if (rawHash) {
+                const qPart = rawHash.includes('?') ? rawHash.split('?').slice(1).join('?') : rawHash;
+                const hashParams = new URLSearchParams(qPart);
+                const fromHash = hashParams.get('roadmap');
+                if (fromHash) return fromHash;
+            }
+        } catch (e) {}
+        return null;
+    }
+
     function buildRoadmapShareUrl() {
         const encoded = encodeRoadmapSharePayload(roadmapState);
-        const base = window.location.origin && window.location.origin !== 'null'
+        const rawHref = window.location.href.split('?')[0].split('#')[0];
+        const base = (window.location.origin && window.location.origin !== 'null' && !/^file:/i.test(rawHref))
             ? `${window.location.origin}${window.location.pathname}`
-            : window.location.href.split('?')[0].split('#')[0];
+            : rawHref;
         return `${base}?tab=planner&roadmap=${encoded}`;
     }
 
@@ -7081,9 +7106,8 @@ window.uiuFallOfferings = uiuFallOfferings;
 
     function initRoadmapPlanner(forceFromStorage = false) {
         if (!roadmapState || forceFromStorage) {
-            const urlParams = new URLSearchParams(window.location.search);
-            const sharedToken = urlParams.get('roadmap');
-            if (sharedToken && !forceFromStorage) {
+            const sharedToken = !forceFromStorage ? getRoadmapShareTokenFromLocation() : null;
+            if (sharedToken) {
                 const decoded = decodeRoadmapSharePayload(sharedToken);
                 if (decoded) {
                     roadmapState = decoded;
@@ -7727,34 +7751,67 @@ window.uiuFallOfferings = uiuFallOfferings;
         closeRoadmapAddModal();
     }
 
+    function tryCopyTextToClipboard(text, inputEl, statusEl) {
+        const fallbackCopy = () => {
+            let copied = false;
+            if (inputEl) {
+                try {
+                    inputEl.focus();
+                    inputEl.select();
+                    inputEl.setSelectionRange(0, inputEl.value.length);
+                    copied = document.execCommand('copy');
+                } catch (_) {}
+            }
+            if (statusEl) {
+                statusEl.textContent = copied ? '✅ Link copied!' : 'Share Link ready (select & Ctrl+C):';
+            }
+        };
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(() => {
+                if (statusEl) statusEl.textContent = '✅ Link copied!';
+            }).catch(fallbackCopy);
+        } else {
+            fallbackCopy();
+        }
+    }
+
     function copyRoadmapShareLink() {
+        if (!roadmapState) initRoadmapPlanner();
         const url = buildRoadmapShareUrl();
         const box = document.getElementById('roadmapShareUrlBox');
         const input = document.getElementById('roadmapShareUrlInput');
         const status = document.getElementById('roadmapShareStatus');
         if (input) input.value = url;
-        if (box) box.classList.add('is-open');
-
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(url).then(() => {
-                if (status) status.textContent = '✅ Link copied!';
-            }).catch(() => {
-                if (status) status.textContent = 'Share Link ready (select & copy):';
-            });
-        } else if (status) {
-            status.textContent = 'Share Link ready (select & copy):';
+        if (box) {
+            box.classList.add('is-open');
+            try { box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
         }
+        tryCopyTextToClipboard(url, input, status);
     }
 
     function copyRoadmapShareUrlInput() {
         const input = document.getElementById('roadmapShareUrlInput');
         const status = document.getElementById('roadmapShareStatus');
-        if (!input) return;
-        input.select();
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(input.value).then(() => {
-                if (status) status.textContent = '✅ Link copied!';
-            }).catch(() => {});
+        if (!input || !input.value) return;
+        tryCopyTextToClipboard(input.value, input, status);
+    }
+
+    function openSharedRoadmapUrlPreview() {
+        const input = document.getElementById('roadmapShareUrlInput');
+        const url = (input && input.value) ? input.value : buildRoadmapShareUrl();
+        if (!url) return;
+        try {
+            window.history.pushState({}, '', url);
+        } catch (_) {
+            window.location.href = url;
+            return;
+        }
+        roadmapState = null;
+        initRoadmapPlanner();
+        const block = document.getElementById('roadmap-builder-block');
+        if (block) {
+            try { block.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {}
         }
     }
 
@@ -7906,7 +7963,7 @@ window.uiuFallOfferings = uiuFallOfferings;
         const sheet1Rows = [
             [{ v: 'UIU B.Sc. in CSE — 12-Semester Course Roadmap', s: 1 }],
             [{ v: 'Target Major Track', s: 3 }, { v: roadmapState.major, s: 1 }, null, { v: 'Total Credits', s: 3 }, { t: 'n', v: metrics.totalCredits, s: 5 }],
-            [{ v: 'Website Share Link', s: 3 }, safeHttpUrl ? { f: `HYPERLINK("${safeHttpUrl.replace(/"/g, '""')}","Open Interactive Roadmap on UIU ToolKits")`, v: 0, s: 6 } : { v: shareUrl, s: 0 }],
+            [{ v: 'Website Share Link', s: 3 }, (safeHttpUrl && safeHttpUrl.length <= 255) ? { f: `HYPERLINK("${safeHttpUrl.replace(/"/g, '""')}","Open Interactive Roadmap on UIU ToolKits")`, v: 0, s: 6 } : { v: shareUrl, s: 6 }],
             [],
             [
                 { v: 'Semester', s: 2 },
@@ -9848,12 +9905,36 @@ window.uiuFallOfferings = uiuFallOfferings;
         try {
             const params = new URLSearchParams(window.location.search);
             const targetTab = params.get('tab');
-            if (params.has('roadmap')) {
+            const hasRoadmapToken = typeof getRoadmapShareTokenFromLocation === 'function' && Boolean(getRoadmapShareTokenFromLocation());
+            if (hasRoadmapToken || params.has('roadmap')) {
                 switchTab('planner');
+                setTimeout(() => {
+                    const block = document.getElementById('roadmap-builder-block');
+                    if (block) block.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 140);
             } else if (targetTab && document.getElementById(targetTab + '-section')) {
                 switchTab(targetTab);
             }
         } catch(e) {}
+
+        window.addEventListener('popstate', () => {
+            if (typeof getRoadmapShareTokenFromLocation === 'function' && getRoadmapShareTokenFromLocation()) {
+                roadmapState = null;
+                initRoadmapPlanner();
+                switchTab('planner');
+                const block = document.getElementById('roadmap-builder-block');
+                if (block) block.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        });
+        window.addEventListener('hashchange', () => {
+            if (typeof getRoadmapShareTokenFromLocation === 'function' && getRoadmapShareTokenFromLocation()) {
+                roadmapState = null;
+                initRoadmapPlanner();
+                switchTab('planner');
+                const block = document.getElementById('roadmap-builder-block');
+                if (block) block.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        });
 
         document.addEventListener('click', e => {
             if (!e.target.closest('#courseSearch')) {

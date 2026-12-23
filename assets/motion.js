@@ -123,7 +123,7 @@
 
         let staggerIdx = 0;
         nodes.forEach((el) => {
-            if (reduced || !obs) {
+            if (reduced || !obs || el.classList.contains('roadmap-sem-card')) {
                 el.classList.add('scroll-reveal', 'is-revealed');
                 el.style.removeProperty('--reveal-delay');
                 return;
