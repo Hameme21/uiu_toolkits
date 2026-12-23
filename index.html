@@ -950,7 +950,7 @@
                 <div class="planner-section-block" data-planner-group="ROADMAP" id="roadmap-builder-block">
                     <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px;">
                         <h2 style="margin: 0;">🧭 My 12-Semester Roadmap Builder</h2>
-                        <span style="font-size: 0.82rem; color: var(--text-muted);">Customize all 12 semesters · Add Core, GED, Major Electives, or custom courses</span>
+                        <span style="font-size: 0.82rem; color: var(--text-muted);">Drag &amp; drop or use ✋ Pick Up to move courses between trimesters · Add Core, GED, Major Electives, or custom courses</span>
                     </div>
 
                     <div id="roadmapSharedBanner" class="roadmap-shared-banner">
@@ -997,6 +997,7 @@
                         </div>
                     </div>
 
+                    <div id="roadmapPickupBar" class="roadmap-pickup-banner" role="status" aria-live="polite"></div>
                     <div id="roadmapGrid" class="planner-grid"></div>
                 </div>
 
@@ -2190,6 +2191,7 @@ window.uiuFallOfferings = uiuFallOfferings;
         if (event.key === 'Escape') {
             toggleNavigation(false);
             closeCommandPalette();
+            if (typeof cancelRoadmapPickup === 'function' && roadmapPickedCourse) cancelRoadmapPickup();
             if (typeof closeCourseSearchModal === 'function') closeCourseSearchModal();
             if (typeof closeSectionsModal === 'function') closeSectionsModal();
             if (typeof closeGenEdModal === 'function') closeGenEdModal();
@@ -5870,6 +5872,8 @@ window.uiuFallOfferings = uiuFallOfferings;
     let roadmapExamCheckEnabled = true;
     let roadmapModalTarget = { semIdx: 0, replaceIdx: null, mode: 'ALL' };
     let roadmapModalFilter = 'ALL';
+    let roadmapPickedCourse = null; // { semIdx, cIdx, code, title }
+    let roadmapDragSource = null;   // { semIdx, cIdx }
 
     function findRoutineMatchForCourse(code) {
         const codeUp = String(code || '').trim().toUpperCase();
@@ -6316,6 +6320,7 @@ window.uiuFallOfferings = uiuFallOfferings;
             // Keep first occurrence (Readmission or earliest Trimester), remove remaining copies
             g.occurrences.slice(1).forEach(occ => toRemove.push(occ));
         });
+        roadmapPickedCourse = null;
         removeRoadmapOccurrences(toRemove);
         clearRoadmapPrereqAlert();
         persistRoadmapState();
@@ -6843,6 +6848,28 @@ window.uiuFallOfferings = uiuFallOfferings;
         }
 
         grid.innerHTML = '';
+        wireRoadmapDragAndDrop(grid);
+
+        const pickupBar = document.getElementById('roadmapPickupBar');
+        if (roadmapPickedCourse) {
+            const pSrcList = getRoadmapTargetList(roadmapPickedCourse.semIdx);
+            const liveItem = pSrcList && pSrcList[roadmapPickedCourse.cIdx];
+            if (!liveItem || liveItem.code !== roadmapPickedCourse.code) {
+                roadmapPickedCourse = null;
+            }
+        }
+        if (pickupBar) {
+            if (roadmapPickedCourse) {
+                pickupBar.classList.add('is-visible');
+                pickupBar.innerHTML = `
+                    <div>✋ <strong>Picked Up:</strong> ${escapeHtml(roadmapPickedCourse.code)} ${escapeHtml(roadmapPickedCourse.title)} <span style="color: var(--text-muted);">(from ${escapeHtml(getRoadmapSemLabel(roadmapPickedCourse.semIdx))})</span> — Click <strong>📥 Drop Here</strong> on any trimester card</div>
+                    <button type="button" class="btn-action" id="btnCancelRoadmapPickup" style="padding: 4px 10px; font-size: 0.76rem;" onclick="cancelRoadmapPickup()">✕ Cancel Pickup</button>
+                `;
+            } else {
+                pickupBar.classList.remove('is-visible');
+                pickupBar.innerHTML = '';
+            }
+        }
 
         // 1. Render Readmission / Completed Credits Card (works just like Trimester 1, Trimester 2)
         const completedList = Array.isArray(roadmapState.completed) ? roadmapState.completed : [];
@@ -6855,9 +6882,11 @@ window.uiuFallOfferings = uiuFallOfferings;
         const readmissionDupHeaderBadge = dupAnalysis.semHasDup.has(-1)
             ? `<span class="roadmap-dup-pill">🔁 Duplicate</span>`
             : '';
+        const isReadmissionDropTarget = Boolean(roadmapPickedCourse && roadmapPickedCourse.semIdx !== -1);
         const readmissionCard = document.createElement('div');
         readmissionCard.id = 'roadmapReadmissionCard';
-        readmissionCard.className = 'tri-card roadmap-sem-card roadmap-readmission-card scroll-reveal is-revealed';
+        readmissionCard.dataset.semIdx = '-1';
+        readmissionCard.className = `tri-card roadmap-sem-card roadmap-readmission-card scroll-reveal is-revealed${isReadmissionDropTarget ? ' is-pickup-target' : ''}`;
         const readmissionItemsHTML = completedList.length === 0
             ? `<div style="padding: 14px 4px; text-align: center; font-size: 0.8rem; color: var(--text-muted);">Add already completed courses here for readmission or credit transfer. Counts toward total credits &amp; unlocks prerequisites.</div>`
             : completedList.map((c, cIdx) => {
@@ -6865,11 +6894,14 @@ window.uiuFallOfferings = uiuFallOfferings;
                 const pillCls = cat === 'Major Elective' ? 'is-major' : (cat.startsWith('GED') ? 'is-ged' : '');
                 const dupInfo = dupAnalysis.byLoc.get(`-1:${cIdx}`);
                 const dupRowCls = dupInfo ? 'is-duplicate-course' : '';
+                const isPicked = Boolean(roadmapPickedCourse && roadmapPickedCourse.semIdx === -1 && roadmapPickedCourse.cIdx === cIdx);
+                const pickedRowCls = isPicked ? 'is-picked-up' : '';
                 const dupPillHTML = dupInfo
                     ? `<span class="roadmap-dup-pill">🔁 Duplicate (${escapeHtml([...new Set(dupInfo.others.map(o => o.semIdx === -1 ? 'Same card' : o.semLabel))].join(', '))})</span>`
                     : '';
                 return `
-                    <li class="tri-course-item roadmap-item-row ${dupRowCls}">
+                    <li class="tri-course-item roadmap-item-row ${dupRowCls} ${pickedRowCls}" draggable="true" data-sem-idx="-1" data-course-idx="${cIdx}">
+                        <span class="roadmap-drag-handle" title="Drag to move to another trimester" aria-hidden="true">⋮⋮</span>
                         <div class="roadmap-item-main">
                             <div><strong>${escapeHtml(c.code)}</strong> ${escapeHtml(c.title)}</div>
                             <div class="roadmap-item-badges">
@@ -6880,6 +6912,7 @@ window.uiuFallOfferings = uiuFallOfferings;
                             ${c.prereq && !/^none$/i.test(c.prereq) ? `<div class="planner-prereq">Prereq: ${escapeHtml(c.prereq)}</div>` : ''}
                         </div>
                         <div class="roadmap-item-actions">
+                            <button type="button" class="roadmap-mini-btn ${isPicked ? 'is-picked' : ''}" title="${isPicked ? 'Cancel pickup' : 'Pick up course to drop in another trimester'}" onclick="toggleRoadmapCoursePickup(-1, ${cIdx})">${isPicked ? '📌' : '✋'}</button>
                             <button type="button" class="roadmap-mini-btn" title="Move to Trimester 1" onclick="moveRoadmapCourse(-1, ${cIdx}, 1)">›</button>
                             <button type="button" class="roadmap-mini-btn is-remove" title="Remove completed course" onclick="removeRoadmapCourse(-1, ${cIdx})">✕</button>
                         </div>
@@ -6900,8 +6933,9 @@ window.uiuFallOfferings = uiuFallOfferings;
                 ${impliedUnlockNote}
             </div>
             <div class="roadmap-card-footer">
-                <button type="button" class="btn-action" onclick="openRoadmapAddModal(-1, 'ALL')">+ Course</button>
-                <button type="button" class="btn-action" onclick="openRoadmapAddModal(-1, 'ELECTIVE')">+ Major</button>
+                ${isReadmissionDropTarget
+                    ? `<button type="button" class="btn-action roadmap-drop-btn" onclick="dropPickedRoadmapCourse(-1)">📥 Drop Here</button>`
+                    : `<button type="button" class="btn-action" onclick="openRoadmapAddModal(-1, 'ALL')">+ Course</button><button type="button" class="btn-action" onclick="openRoadmapAddModal(-1, 'ELECTIVE')">+ Major</button>`}
             </div>
         `;
         grid.appendChild(readmissionCard);
@@ -6909,8 +6943,10 @@ window.uiuFallOfferings = uiuFallOfferings;
         // 2. Render Trimesters 1–12
         roadmapState.semesters.forEach((semCourses, semIdx) => {
             const semCr = metrics.semesterCredits[semIdx] || 0;
+            const isDropTargetCard = Boolean(roadmapPickedCourse && roadmapPickedCourse.semIdx !== semIdx);
             const card = document.createElement('div');
-            card.className = 'tri-card roadmap-sem-card scroll-reveal is-revealed';
+            card.dataset.semIdx = String(semIdx);
+            card.className = `tri-card roadmap-sem-card scroll-reveal is-revealed${isDropTargetCard ? ' is-pickup-target' : ''}`;
             const examAn = roadmapExamCheckEnabled ? semExamAnalyses[semIdx] : null;
             const semDupBadge = dupAnalysis.semHasDup.has(semIdx)
                 ? `<span class="roadmap-dup-pill">🔁 Duplicate</span>`
@@ -6946,7 +6982,7 @@ window.uiuFallOfferings = uiuFallOfferings;
             }
 
             const listItemsHTML = semCourses.length === 0
-                ? `<div style="padding: 14px 4px; text-align: center; font-size: 0.8rem; color: var(--text-muted);">No courses yet. Click <strong>+ Course</strong> or <strong>+ Major</strong> below.</div>`
+                ? `<div style="padding: 14px 4px; text-align: center; font-size: 0.8rem; color: var(--text-muted);">No courses yet. Drag a course here or click <strong>+ Course</strong> below.</div>`
                 : semCourses.map((c, cIdx) => {
                     const cat = classifyRoadmapCourse(c.code, roadmapState.major);
                     const isMajSlot = isMajorPlaceholder(c.code);
@@ -6977,6 +7013,8 @@ window.uiuFallOfferings = uiuFallOfferings;
                     const dupPillHTML = dupInfo
                         ? `<span class="roadmap-dup-pill">🔁 Duplicate (${escapeHtml([...new Set(dupInfo.others.map(o => o.semIdx === semIdx ? 'Same trimester' : o.semLabel))].join(', '))})</span>`
                         : '';
+                    const isPicked = Boolean(roadmapPickedCourse && roadmapPickedCourse.semIdx === semIdx && roadmapPickedCourse.cIdx === cIdx);
+                    const pickedRowCls = isPicked ? 'is-picked-up' : '';
 
                     const prereqCheck = checkCoursePrerequisitesForSemester(c.prereq, semIdx);
                     const prereqViaList = (prereqCheck.impliedBy && prereqCheck.impliedBy.length > 0)
@@ -6991,7 +7029,8 @@ window.uiuFallOfferings = uiuFallOfferings;
                         : '';
 
                     return `
-                        <li class="tri-course-item roadmap-item-row ${rowClashCls} ${dupRowCls}">
+                        <li class="tri-course-item roadmap-item-row ${rowClashCls} ${dupRowCls} ${pickedRowCls}" draggable="true" data-sem-idx="${semIdx}" data-course-idx="${cIdx}">
+                            <span class="roadmap-drag-handle" title="Drag to move to another trimester" aria-hidden="true">⋮⋮</span>
                             <div class="roadmap-item-main">
                                 <div><strong>${escapeHtml(c.code)}</strong> ${escapeHtml(c.title)}</div>
                                 <div class="roadmap-item-badges">
@@ -7003,6 +7042,7 @@ window.uiuFallOfferings = uiuFallOfferings;
                                 ${prereqBadgeHTML}
                             </div>
                             <div class="roadmap-item-actions">
+                                <button type="button" class="roadmap-mini-btn ${isPicked ? 'is-picked' : ''}" title="${isPicked ? 'Cancel pickup' : 'Pick up course to drop in another trimester'}" onclick="toggleRoadmapCoursePickup(${semIdx}, ${cIdx})">${isPicked ? '📌' : '✋'}</button>
                                 <button type="button" class="roadmap-mini-btn" title="${semIdx === 0 ? 'Move to Readmission (Completed)' : `Move to Trimester ${semIdx}`}" onclick="moveRoadmapCourse(${semIdx}, ${cIdx}, -1)">‹</button>
                                 <button type="button" class="roadmap-mini-btn" title="Move to Trimester ${semIdx + 2}" ${semIdx === 11 ? 'disabled' : ''} onclick="moveRoadmapCourse(${semIdx}, ${cIdx}, 1)">›</button>
                                 <button type="button" class="roadmap-mini-btn is-remove" title="Remove course" onclick="removeRoadmapCourse(${semIdx}, ${cIdx})">✕</button>
@@ -7024,8 +7064,9 @@ window.uiuFallOfferings = uiuFallOfferings;
                     <ul class="tri-course-list">${listItemsHTML}</ul>
                 </div>
                 <div class="roadmap-card-footer">
-                    <button type="button" class="btn-action" onclick="openRoadmapAddModal(${semIdx}, 'ALL')">+ Course</button>
-                    <button type="button" class="btn-action" onclick="openRoadmapAddModal(${semIdx}, 'ELECTIVE')">+ Major</button>
+                    ${isDropTargetCard
+                        ? `<button type="button" class="btn-action roadmap-drop-btn" onclick="dropPickedRoadmapCourse(${semIdx})">📥 Drop Here</button>`
+                        : `<button type="button" class="btn-action" onclick="openRoadmapAddModal(${semIdx}, 'ALL')">+ Course</button><button type="button" class="btn-action" onclick="openRoadmapAddModal(${semIdx}, 'ELECTIVE')">+ Major</button>`}
                 </div>
             `;
             grid.appendChild(card);
@@ -7065,30 +7106,191 @@ window.uiuFallOfferings = uiuFallOfferings;
         renderRoadmapPlanner();
     }
 
-    function moveRoadmapCourse(semIdx, courseIdx, delta) {
-        const targetSem = semIdx + delta;
-        if (!roadmapState || targetSem < -1 || targetSem > 11) return;
-        const srcList = getRoadmapTargetList(semIdx);
-        const dstList = getRoadmapTargetList(targetSem);
-        if (!srcList || !dstList) return;
-        const candidate = srcList[courseIdx];
-        if (!candidate) return;
-        const candKey = getRoadmapDuplicateKey(candidate.code);
-        if (candKey && dstList.some(x => getRoadmapDuplicateKey(x?.code) === candKey)) {
-            if (!confirm(`${candidate.code} (or an equivalent course) is already in ${getRoadmapSemLabel(targetSem)}. Move anyway as a duplicate?`)) {
+    function clearRoadmapDragStyles() {
+        document.querySelectorAll('#roadmapGrid .is-dragging, #roadmapGrid .is-drop-target, #roadmapGrid .is-drop-before, #roadmapGrid .is-drop-after').forEach(el => {
+            el.classList.remove('is-dragging', 'is-drop-target', 'is-drop-before', 'is-drop-after');
+        });
+    }
+
+    function wireRoadmapDragAndDrop(grid) {
+        if (!grid || grid.dataset.dndWired === '1') return;
+        grid.dataset.dndWired = '1';
+
+        grid.addEventListener('dragstart', e => {
+            if (e.target.closest('button, a, input, select')) {
+                e.preventDefault();
                 return;
             }
+            const row = e.target.closest('.roadmap-item-row[data-sem-idx][data-course-idx]');
+            if (!row) return;
+            const semIdx = parseInt(row.dataset.semIdx, 10);
+            const cIdx = parseInt(row.dataset.courseIdx, 10);
+            if (!Number.isInteger(semIdx) || !Number.isInteger(cIdx)) return;
+
+            roadmapDragSource = { semIdx, cIdx };
+            if (e.dataTransfer) {
+                e.dataTransfer.effectAllowed = 'move';
+                try { e.dataTransfer.setData('text/plain', JSON.stringify(roadmapDragSource)); } catch (_) {}
+            }
+            requestAnimationFrame(() => row.classList.add('is-dragging'));
+        });
+
+        grid.addEventListener('dragover', e => {
+            const card = e.target.closest('.roadmap-sem-card[data-sem-idx]');
+            if (!card) return;
+            if (!roadmapDragSource && !(e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('text/plain'))) return;
+
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+
+            document.querySelectorAll('#roadmapGrid .roadmap-sem-card.is-drop-target').forEach(el => {
+                if (el !== card) el.classList.remove('is-drop-target');
+            });
+            card.classList.add('is-drop-target');
+
+            document.querySelectorAll('#roadmapGrid .roadmap-item-row.is-drop-before, #roadmapGrid .roadmap-item-row.is-drop-after').forEach(el => {
+                el.classList.remove('is-drop-before', 'is-drop-after');
+            });
+            const hoverRow = e.target.closest('.roadmap-item-row[data-course-idx]');
+            if (hoverRow && card.contains(hoverRow)) {
+                const rect = hoverRow.getBoundingClientRect();
+                const isBefore = e.clientY < (rect.top + rect.height / 2);
+                hoverRow.classList.add(isBefore ? 'is-drop-before' : 'is-drop-after');
+            }
+        });
+
+        grid.addEventListener('dragleave', e => {
+            const card = e.target.closest('.roadmap-sem-card[data-sem-idx]');
+            if (!card || card.contains(e.relatedTarget)) return;
+            card.classList.remove('is-drop-target');
+            card.querySelectorAll('.is-drop-before, .is-drop-after').forEach(el => el.classList.remove('is-drop-before', 'is-drop-after'));
+        });
+
+        grid.addEventListener('drop', e => {
+            const card = e.target.closest('.roadmap-sem-card[data-sem-idx]');
+            if (!card) return;
+            e.preventDefault();
+
+            let src = roadmapDragSource;
+            if (!src && e.dataTransfer) {
+                try {
+                    const parsed = JSON.parse(e.dataTransfer.getData('text/plain') || 'null');
+                    if (parsed && Number.isInteger(parsed.semIdx) && Number.isInteger(parsed.cIdx)) src = parsed;
+                } catch (_) {}
+            }
+
+            const targetSemIdx = parseInt(card.dataset.semIdx, 10);
+            let insertIdx = null;
+            const hoverRow = e.target.closest('.roadmap-item-row[data-course-idx]');
+            if (hoverRow && card.contains(hoverRow)) {
+                const hoverIdx = parseInt(hoverRow.dataset.courseIdx, 10);
+                if (Number.isInteger(hoverIdx)) {
+                    const rect = hoverRow.getBoundingClientRect();
+                    const isBefore = e.clientY < (rect.top + rect.height / 2);
+                    insertIdx = isBefore ? hoverIdx : hoverIdx + 1;
+                }
+            }
+
+            clearRoadmapDragStyles();
+            roadmapDragSource = null;
+
+            if (src && Number.isInteger(targetSemIdx)) {
+                moveRoadmapCourseTo(src.semIdx, src.cIdx, targetSemIdx, insertIdx);
+            }
+        });
+
+        grid.addEventListener('dragend', () => {
+            clearRoadmapDragStyles();
+            roadmapDragSource = null;
+        });
+    }
+
+    function moveRoadmapCourseTo(fromSemIdx, fromCourseIdx, toSemIdx, insertIdx = null) {
+        if (!roadmapState || fromSemIdx < -1 || fromSemIdx > 11 || toSemIdx < -1 || toSemIdx > 11) return false;
+        const srcList = getRoadmapTargetList(fromSemIdx);
+        const dstList = getRoadmapTargetList(toSemIdx);
+        if (!srcList || !dstList) return false;
+        const candidate = srcList[fromCourseIdx];
+        if (!candidate) return false;
+
+        if (fromSemIdx === toSemIdx) {
+            if (insertIdx === null) {
+                roadmapPickedCourse = null;
+                renderRoadmapPlanner();
+                return false;
+            }
+            let targetPos = fromCourseIdx < insertIdx ? insertIdx - 1 : insertIdx;
+            targetPos = Math.max(0, Math.min(targetPos, srcList.length - 1));
+            if (targetPos === fromCourseIdx) {
+                roadmapPickedCourse = null;
+                renderRoadmapPlanner();
+                return false;
+            }
+            const [moved] = srcList.splice(fromCourseIdx, 1);
+            srcList.splice(targetPos, 0, moved);
+        } else {
+            const candKey = getRoadmapDuplicateKey(candidate.code);
+            if (candKey && dstList.some(x => getRoadmapDuplicateKey(x?.code) === candKey)) {
+                if (!confirm(`${candidate.code} (or an equivalent course) is already in ${getRoadmapSemLabel(toSemIdx)}. Drop anyway as a duplicate?`)) {
+                    return false;
+                }
+            }
+            const [moved] = srcList.splice(fromCourseIdx, 1);
+            if (insertIdx !== null && Number.isInteger(insertIdx)) {
+                const clamped = Math.max(0, Math.min(insertIdx, dstList.length));
+                dstList.splice(clamped, 0, moved);
+            } else {
+                dstList.push(moved);
+            }
         }
-        const [course] = srcList.splice(courseIdx, 1);
-        if (!course) return;
-        dstList.push(course);
+
+        roadmapPickedCourse = null;
+        roadmapDragSource = null;
         persistRoadmapState();
         renderRoadmapPlanner();
+        if (document.getElementById('roadmap-course-modal')?.classList.contains('is-open')) {
+            renderRoadmapModalList();
+        }
+        return true;
+    }
+
+    function toggleRoadmapCoursePickup(semIdx, courseIdx) {
+        if (roadmapPickedCourse && roadmapPickedCourse.semIdx === semIdx && roadmapPickedCourse.cIdx === courseIdx) {
+            roadmapPickedCourse = null;
+            renderRoadmapPlanner();
+            return;
+        }
+        const list = getRoadmapTargetList(semIdx);
+        const course = list && list[courseIdx];
+        if (!course) return;
+        roadmapPickedCourse = {
+            semIdx,
+            cIdx: courseIdx,
+            code: course.code,
+            title: course.title
+        };
+        renderRoadmapPlanner();
+    }
+
+    function dropPickedRoadmapCourse(targetSemIdx, insertIdx = null) {
+        if (!roadmapPickedCourse) return;
+        moveRoadmapCourseTo(roadmapPickedCourse.semIdx, roadmapPickedCourse.cIdx, targetSemIdx, insertIdx);
+    }
+
+    function cancelRoadmapPickup() {
+        if (!roadmapPickedCourse) return;
+        roadmapPickedCourse = null;
+        renderRoadmapPlanner();
+    }
+
+    function moveRoadmapCourse(semIdx, courseIdx, delta) {
+        moveRoadmapCourseTo(semIdx, courseIdx, semIdx + delta, null);
     }
 
     function removeRoadmapCourse(semIdx, courseIdx) {
         const list = getRoadmapTargetList(semIdx);
         if (!list) return;
+        roadmapPickedCourse = null;
         list.splice(courseIdx, 1);
         persistRoadmapState();
         renderRoadmapPlanner();
@@ -7097,6 +7299,7 @@ window.uiuFallOfferings = uiuFallOfferings;
     function resetRoadmapToOfficial() {
         const chosenMajor = document.getElementById('roadmapMajorSelect')?.value || roadmapState?.major || ROADMAP_DEFAULT_MAJOR;
         isViewingSharedRoadmap = false;
+        roadmapPickedCourse = null;
         roadmapState = createDefaultOfficialRoadmap(chosenMajor);
         persistRoadmapState();
         renderRoadmapPlanner();
@@ -7106,6 +7309,7 @@ window.uiuFallOfferings = uiuFallOfferings;
         if (!confirm('Clear all courses from Readmission and your 12-semester roadmap?')) return;
         const chosenMajor = document.getElementById('roadmapMajorSelect')?.value || roadmapState?.major || ROADMAP_DEFAULT_MAJOR;
         isViewingSharedRoadmap = false;
+        roadmapPickedCourse = null;
         roadmapState = { major: chosenMajor, completed: [], semesters: Array.from({ length: 12 }, () => []) };
         persistRoadmapState();
         renderRoadmapPlanner();
@@ -7161,6 +7365,7 @@ window.uiuFallOfferings = uiuFallOfferings;
             sem.filter(c => !addedCodes.has(String(c.code).toUpperCase()))
         );
 
+        roadmapPickedCourse = null;
         if (sel) sel.value = '';
         persistRoadmapState();
         renderRoadmapPlanner();
