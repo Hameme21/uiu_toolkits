@@ -988,6 +988,7 @@
                         <div id="roadmapStatsBar" class="roadmap-stats-strip"></div>
 
                         <div id="roadmapExamSummaryBar" class="roadmap-exam-summary is-clean" style="display: none;"></div>
+                        <div id="roadmapDupSummaryBar" class="roadmap-exam-summary is-clean" style="margin-top: 8px;"></div>
 
                         <div id="roadmapShareUrlBox" class="roadmap-share-url-row">
                             <span id="roadmapShareStatus" style="font-size: 0.78rem; font-weight: 600; color: var(--primary-color);">Share Link:</span>
@@ -6183,6 +6184,205 @@ window.uiuFallOfferings = uiuFallOfferings;
         alertEl.classList.add('is-visible');
     }
 
+    function normalizeRoadmapCourseCode(code) {
+        return String(code || '')
+            .trim()
+            .toUpperCase()
+            .replace(/\s+/g, ' ')
+            .replace(/^([A-Z]{2,5})(\d{3,4}[A-Z]?)$/, '$1 $2');
+    }
+
+    function getRoadmapSemLabel(semIdx) {
+        return semIdx === -1 ? 'Readmission' : `Trimester ${semIdx + 1}`;
+    }
+
+    function getRoadmapDuplicateKey(code) {
+        const raw = String(code || '').trim();
+        if (!raw || isMajorPlaceholder(raw) || isGedPlaceholder(raw)) return null;
+        const norm = normalizeRoadmapCourseCode(raw);
+        const eqList = (typeof uiuCourseEquivalences !== 'undefined' && Array.isArray(uiuCourseEquivalences)) ? uiuCourseEquivalences : [];
+        for (const eq of eqList) {
+            const m = normalizeRoadmapCourseCode(eq.mainCode);
+            const e = normalizeRoadmapCourseCode(eq.eqCode);
+            if (norm === m || norm === e) return m;
+        }
+        return norm;
+    }
+
+    function analyzeRoadmapDuplicates() {
+        const empty = { groups: [], byLoc: new Map(), semHasDup: new Set(), totalExtraDuplicates: 0, totalExtraCredits: 0 };
+        if (!roadmapState) return empty;
+
+        const byKey = new Map();
+        const recordItem = (c, semIdx, cIdx) => {
+            const key = getRoadmapDuplicateKey(c?.code);
+            if (!key) return;
+            if (!byKey.has(key)) byKey.set(key, []);
+            byKey.get(key).push({
+                key,
+                normCode: normalizeRoadmapCourseCode(c.code),
+                rawCode: String(c.code || '').trim(),
+                title: String(c.title || c.code || '').trim(),
+                cr: Number(c.cr) || 0,
+                semIdx,
+                semLabel: getRoadmapSemLabel(semIdx),
+                cIdx
+            });
+        };
+
+        (roadmapState.completed || []).forEach((c, cIdx) => recordItem(c, -1, cIdx));
+        (roadmapState.semesters || []).forEach((sem, sIdx) => {
+            sem.forEach((c, cIdx) => recordItem(c, sIdx, cIdx));
+        });
+
+        const groups = [];
+        const byLoc = new Map();
+        const semHasDup = new Set();
+        let totalExtraDuplicates = 0;
+        let totalExtraCredits = 0;
+
+        byKey.forEach((occurrences, key) => {
+            if (occurrences.length < 2) return;
+            const extraCount = occurrences.length - 1;
+            const extraCredits = occurrences.slice(1).reduce((sum, o) => sum + o.cr, 0);
+            const semLabels = [...new Set(occurrences.map(o => o.semLabel))];
+            const group = {
+                key,
+                displayCode: [...new Set(occurrences.map(o => o.normCode))].join(' / '),
+                occurrences,
+                extraCount,
+                extraCredits,
+                semLabels
+            };
+            groups.push(group);
+            totalExtraDuplicates += extraCount;
+            totalExtraCredits += extraCredits;
+
+            occurrences.forEach((occ, idx) => {
+                semHasDup.add(occ.semIdx);
+                const others = occurrences.filter((_, j) => j !== idx);
+                byLoc.set(`${occ.semIdx}:${occ.cIdx}`, { group, occ, others });
+            });
+        });
+
+        return { groups, byLoc, semHasDup, totalExtraDuplicates, totalExtraCredits };
+    }
+
+    function findDuplicateOccurrencesForCourse(code, excludeTarget = null) {
+        const targetKey = getRoadmapDuplicateKey(code);
+        if (!targetKey || !roadmapState) return [];
+        const matches = [];
+        const scanList = (list, semIdx) => {
+            (list || []).forEach((c, cIdx) => {
+                if (excludeTarget && excludeTarget.semIdx === semIdx && excludeTarget.cIdx === cIdx) return;
+                if (getRoadmapDuplicateKey(c?.code) === targetKey) {
+                    matches.push({
+                        semIdx,
+                        semLabel: getRoadmapSemLabel(semIdx),
+                        cIdx,
+                        code: normalizeRoadmapCourseCode(c.code),
+                        title: String(c.title || c.code || '').trim(),
+                        cr: Number(c.cr) || 0
+                    });
+                }
+            });
+        };
+        scanList(roadmapState.completed, -1);
+        (roadmapState.semesters || []).forEach((sem, sIdx) => scanList(sem, sIdx));
+        return matches;
+    }
+
+    function removeRoadmapOccurrences(occurrences) {
+        if (!roadmapState || !Array.isArray(occurrences) || occurrences.length === 0) return;
+        const groupedBySem = new Map();
+        occurrences.forEach(occ => {
+            if (!groupedBySem.has(occ.semIdx)) groupedBySem.set(occ.semIdx, []);
+            groupedBySem.get(occ.semIdx).push(occ.cIdx);
+        });
+        groupedBySem.forEach((indices, sIdx) => {
+            const list = getRoadmapTargetList(sIdx);
+            if (!list) return;
+            [...new Set(indices)].sort((a, b) => b - a).forEach(idx => {
+                if (idx >= 0 && idx < list.length) list.splice(idx, 1);
+            });
+        });
+    }
+
+    function removeAllRoadmapDuplicates() {
+        const dupAn = analyzeRoadmapDuplicates();
+        if (!dupAn || dupAn.groups.length === 0) return;
+        const toRemove = [];
+        dupAn.groups.forEach(g => {
+            // Keep first occurrence (Readmission or earliest Trimester), remove remaining copies
+            g.occurrences.slice(1).forEach(occ => toRemove.push(occ));
+        });
+        removeRoadmapOccurrences(toRemove);
+        clearRoadmapPrereqAlert();
+        persistRoadmapState();
+        renderRoadmapPlanner();
+        if (document.getElementById('roadmap-course-modal')?.classList.contains('is-open')) {
+            renderRoadmapModalList();
+        }
+    }
+
+    function showRoadmapDuplicateAlert(entry, semIdx, dupMatches, isCustom = false, prereqForced = false) {
+        const alertEl = document.getElementById('roadmapPrereqAlert');
+        if (!alertEl) return;
+        const inSameSem = dupMatches.some(m => m.semIdx === semIdx);
+        const otherMatches = dupMatches.filter(m => m.semIdx !== semIdx);
+        const whereText = dupMatches.map(m => `${m.code} in ${m.semLabel}`).join(', ');
+        alertEl.innerHTML = '';
+
+        const msg = document.createElement('div');
+        msg.style.flex = '1';
+        msg.style.minWidth = '220px';
+        msg.innerHTML = inSameSem
+            ? `🔁 <strong>Duplicate Course (${escapeHtml(entry.code)}):</strong> Already added in ${escapeHtml(getRoadmapSemLabel(semIdx))} (${escapeHtml(whereText)}).`
+            : `🔁 <strong>Duplicate Course Detected (${escapeHtml(entry.code)}):</strong> Already placed (${escapeHtml(whereText)}).`;
+
+        const btns = document.createElement('div');
+        btns.style.display = 'inline-flex';
+        btns.style.gap = '6px';
+        btns.style.flexWrap = 'wrap';
+
+        if (!inSameSem && otherMatches.length > 0 && roadmapModalTarget.replaceIdx === null) {
+            const moveBtn = document.createElement('button');
+            moveBtn.type = 'button';
+            moveBtn.className = 'btn-action btn-primary-solid';
+            moveBtn.style.padding = '3px 9px';
+            moveBtn.style.fontSize = '0.74rem';
+            moveBtn.textContent = `Move to ${getRoadmapSemLabel(semIdx)}`;
+            moveBtn.onclick = () => {
+                removeRoadmapOccurrences(otherMatches);
+                if (isCustom) addCustomCourseToRoadmap(prereqForced, true);
+                else addCatalogCourseToRoadmap(entry.code, prereqForced, true);
+            };
+            btns.appendChild(moveBtn);
+        }
+
+        const addAnywayBtn = document.createElement('button');
+        addAnywayBtn.type = 'button';
+        addAnywayBtn.className = 'btn-action';
+        addAnywayBtn.style.padding = '3px 9px';
+        addAnywayBtn.style.fontSize = '0.74rem';
+        addAnywayBtn.textContent = 'Add Anyway';
+        addAnywayBtn.onclick = () => {
+            if (isCustom) addCustomCourseToRoadmap(prereqForced, true);
+            else addCatalogCourseToRoadmap(entry.code, prereqForced, true);
+        };
+
+        const dismissBtn = document.createElement('button');
+        dismissBtn.type = 'button';
+        dismissBtn.className = 'roadmap-mini-btn';
+        dismissBtn.textContent = '✕';
+        dismissBtn.title = 'Dismiss';
+        dismissBtn.onclick = clearRoadmapPrereqAlert;
+
+        btns.append(addAnywayBtn, dismissBtn);
+        alertEl.append(msg, btns);
+        alertEl.classList.add('is-visible');
+    }
+
     function onRoadmapPrereqToggle() {
         clearRoadmapPrereqAlert();
         renderRoadmapModalList();
@@ -6522,6 +6722,7 @@ window.uiuFallOfferings = uiuFallOfferings;
         }
 
         const metrics = computeRoadmapMetrics();
+        const dupAnalysis = analyzeRoadmapDuplicates();
         const pct = Math.min(100, Math.round((metrics.totalCredits / 141) * 100));
         const majorQualified = metrics.majorElectiveCount >= 4;
 
@@ -6541,9 +6742,12 @@ window.uiuFallOfferings = uiuFallOfferings;
 
         if (statsBar) {
             const avgCr = metrics.activeSemesters > 0 ? (metrics.plannedCredits / metrics.activeSemesters).toFixed(1) : '0.0';
+            const dupStatNote = dupAnalysis.totalExtraDuplicates > 0
+                ? ` · ⚠️ ${dupAnalysis.totalExtraDuplicates} dup (+${dupAnalysis.totalExtraCredits.toFixed(1)} Cr)`
+                : '';
             const totalSub = metrics.completedCredits > 0
-                ? `${metrics.completedCredits.toFixed(1)} Readmission + ${metrics.plannedCredits.toFixed(1)} Planned (${metrics.totalCourses} courses)`
-                : `${metrics.totalCourses} courses · ${pct}% of degree`;
+                ? `${metrics.completedCredits.toFixed(1)} Readmission + ${metrics.plannedCredits.toFixed(1)} Planned (${metrics.totalCourses} courses)${dupStatNote}`
+                : `${metrics.totalCourses} courses · ${pct}% of degree${dupStatNote}`;
             statsBar.innerHTML = `
                 <div class="roadmap-stat-box">
                     <div class="r-label">Total Credits (Completed + Plan)</div>
@@ -6616,6 +6820,28 @@ window.uiuFallOfferings = uiuFallOfferings;
             }
         }
 
+        const dupSummaryBar = document.getElementById('roadmapDupSummaryBar');
+        if (dupSummaryBar) {
+            dupSummaryBar.classList.remove('has-time-clash', 'has-sameday-clash', 'is-clean');
+            if (dupAnalysis.groups.length === 0) {
+                dupSummaryBar.classList.add('is-clean');
+                dupSummaryBar.innerHTML = `
+                    <div>✅ <strong>No Duplicate Courses Found</strong> across Readmission &amp; all 12 trimesters</div>
+                    <span style="font-size: 0.76rem; color: var(--text-muted);">Detects exact &amp; equivalent codes</span>
+                `;
+            } else {
+                dupSummaryBar.classList.add('has-sameday-clash');
+                const dupDesc = dupAnalysis.groups
+                    .slice(0, 5)
+                    .map(g => `${g.displayCode} (${g.semLabels.join(' & ')})`)
+                    .join(' · ') + (dupAnalysis.groups.length > 5 ? ` +${dupAnalysis.groups.length - 5} more` : '');
+                dupSummaryBar.innerHTML = `
+                    <div>🔁 <strong>Duplicate Courses Detected (${dupAnalysis.totalExtraDuplicates} extra):</strong> ${escapeHtml(dupDesc)}</div>
+                    <button type="button" class="btn-action" id="btnRemoveRoadmapDuplicates" style="padding: 4px 10px; font-size: 0.76rem;" onclick="removeAllRoadmapDuplicates()">🧹 Remove Extra Duplicates</button>
+                `;
+            }
+        }
+
         grid.innerHTML = '';
 
         // 1. Render Readmission / Completed Credits Card (works just like Trimester 1, Trimester 2)
@@ -6626,6 +6852,9 @@ window.uiuFallOfferings = uiuFallOfferings;
         const impliedUnlockNote = impliedUnlockCodes.length > 0
             ? `<div id="roadmapReadmissionUnlockedNote" style="font-size: 0.74rem; color: #059669; padding: 6px 8px; margin-top: 6px; border-radius: 6px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.22);">✓ Auto-unlocked ${impliedUnlockCodes.length} prerequisite${impliedUnlockCodes.length > 1 ? 's' : ''}: ${escapeHtml(impliedUnlockCodes.slice(0, 4).join(', '))}${impliedUnlockCodes.length > 4 ? ` +${impliedUnlockCodes.length - 4} more` : ''}</div>`
             : '';
+        const readmissionDupHeaderBadge = dupAnalysis.semHasDup.has(-1)
+            ? `<span class="roadmap-dup-pill">🔁 Duplicate</span>`
+            : '';
         const readmissionCard = document.createElement('div');
         readmissionCard.id = 'roadmapReadmissionCard';
         readmissionCard.className = 'tri-card roadmap-sem-card roadmap-readmission-card scroll-reveal is-revealed';
@@ -6634,13 +6863,19 @@ window.uiuFallOfferings = uiuFallOfferings;
             : completedList.map((c, cIdx) => {
                 const cat = classifyRoadmapCourse(c.code, roadmapState.major);
                 const pillCls = cat === 'Major Elective' ? 'is-major' : (cat.startsWith('GED') ? 'is-ged' : '');
+                const dupInfo = dupAnalysis.byLoc.get(`-1:${cIdx}`);
+                const dupRowCls = dupInfo ? 'is-duplicate-course' : '';
+                const dupPillHTML = dupInfo
+                    ? `<span class="roadmap-dup-pill">🔁 Duplicate (${escapeHtml([...new Set(dupInfo.others.map(o => o.semIdx === -1 ? 'Same card' : o.semLabel))].join(', '))})</span>`
+                    : '';
                 return `
-                    <li class="tri-course-item roadmap-item-row">
+                    <li class="tri-course-item roadmap-item-row ${dupRowCls}">
                         <div class="roadmap-item-main">
                             <div><strong>${escapeHtml(c.code)}</strong> ${escapeHtml(c.title)}</div>
                             <div class="roadmap-item-badges">
                                 <span class="badge-credit">${Number(c.cr).toFixed(1)} Cr</span>
                                 <span class="roadmap-cat-pill ${pillCls}">${escapeHtml(cat)}</span>
+                                ${dupPillHTML}
                             </div>
                             ${c.prereq && !/^none$/i.test(c.prereq) ? `<div class="planner-prereq">Prereq: ${escapeHtml(c.prereq)}</div>` : ''}
                         </div>
@@ -6656,6 +6891,7 @@ window.uiuFallOfferings = uiuFallOfferings;
                 <div class="tri-header">
                     <span>🎓 Readmission</span>
                     <div style="display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                        ${readmissionDupHeaderBadge}
                         <span class="roadmap-completed-pill">Completed</span>
                         <span class="badge-credit">${metrics.completedCredits.toFixed(1)} Cr · ${completedList.length}</span>
                     </div>
@@ -6676,6 +6912,9 @@ window.uiuFallOfferings = uiuFallOfferings;
             const card = document.createElement('div');
             card.className = 'tri-card roadmap-sem-card scroll-reveal is-revealed';
             const examAn = roadmapExamCheckEnabled ? semExamAnalyses[semIdx] : null;
+            const semDupBadge = dupAnalysis.semHasDup.has(semIdx)
+                ? `<span class="roadmap-dup-pill">🔁 Duplicate</span>`
+                : '';
 
             let semClashStatusBadge = '';
             let semClashAlertHTML = '';
@@ -6733,6 +6972,12 @@ window.uiuFallOfferings = uiuFallOfferings;
                         }
                     }
 
+                    const dupInfo = dupAnalysis.byLoc.get(`${semIdx}:${cIdx}`);
+                    const dupRowCls = dupInfo && !rowClashCls ? 'is-duplicate-course' : '';
+                    const dupPillHTML = dupInfo
+                        ? `<span class="roadmap-dup-pill">🔁 Duplicate (${escapeHtml([...new Set(dupInfo.others.map(o => o.semIdx === semIdx ? 'Same trimester' : o.semLabel))].join(', '))})</span>`
+                        : '';
+
                     const prereqCheck = checkCoursePrerequisitesForSemester(c.prereq, semIdx);
                     const prereqViaList = (prereqCheck.impliedBy && prereqCheck.impliedBy.length > 0)
                         ? [...new Set(prereqCheck.impliedBy.map(x => x.via))].join(', ')
@@ -6746,13 +6991,14 @@ window.uiuFallOfferings = uiuFallOfferings;
                         : '';
 
                     return `
-                        <li class="tri-course-item roadmap-item-row ${rowClashCls}">
+                        <li class="tri-course-item roadmap-item-row ${rowClashCls} ${dupRowCls}">
                             <div class="roadmap-item-main">
                                 <div><strong>${escapeHtml(c.code)}</strong> ${escapeHtml(c.title)}</div>
                                 <div class="roadmap-item-badges">
                                     <span class="badge-credit">${Number(c.cr).toFixed(1)} Cr</span>
                                     ${slotAction}
                                     ${examSlotPill}
+                                    ${dupPillHTML}
                                 </div>
                                 ${prereqBadgeHTML}
                             </div>
@@ -6769,6 +7015,7 @@ window.uiuFallOfferings = uiuFallOfferings;
                     <div class="tri-header">
                         <span>Trimester ${semIdx + 1}</span>
                         <div style="display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                            ${semDupBadge}
                             ${semClashStatusBadge}
                             <span class="badge-credit">${semCr.toFixed(1)} Cr · ${semCourses.length}</span>
                         </div>
@@ -6824,6 +7071,14 @@ window.uiuFallOfferings = uiuFallOfferings;
         const srcList = getRoadmapTargetList(semIdx);
         const dstList = getRoadmapTargetList(targetSem);
         if (!srcList || !dstList) return;
+        const candidate = srcList[courseIdx];
+        if (!candidate) return;
+        const candKey = getRoadmapDuplicateKey(candidate.code);
+        if (candKey && dstList.some(x => getRoadmapDuplicateKey(x?.code) === candKey)) {
+            if (!confirm(`${candidate.code} (or an equivalent course) is already in ${getRoadmapSemLabel(targetSem)}. Move anyway as a duplicate?`)) {
+                return;
+            }
+        }
         const [course] = srcList.splice(courseIdx, 1);
         if (!course) return;
         dstList.push(course);
@@ -7037,11 +7292,13 @@ window.uiuFallOfferings = uiuFallOfferings;
         const isReadmissionTarget = roadmapModalTarget.semIdx === -1;
         const baseTargetCourses = (getRoadmapTargetList(roadmapModalTarget.semIdx) || []).filter((_, i) => i !== roadmapModalTarget.replaceIdx);
         const enforcePrereq = !isReadmissionTarget && document.getElementById('roadmapEnforcePrereqToggle')?.checked !== false;
+        const replaceExclude = roadmapModalTarget.replaceIdx !== null
+            ? { semIdx: roadmapModalTarget.semIdx, cIdx: roadmapModalTarget.replaceIdx }
+            : null;
         list.slice(0, 80).forEach(c => {
+            const dupMatches = findDuplicateOccurrencesForCourse(c.code, replaceExclude);
+            const isTargetSem = dupMatches.some(m => m.semIdx === roadmapModalTarget.semIdx);
             const existingSem = placedSemesterByCode.get(c.code.toUpperCase());
-            const isTargetSem = isReadmissionTarget
-                ? existingSem === 'Readmission'
-                : existingSem === (roadmapModalTarget.semIdx + 1);
             const trackTag = c.tracks && c.tracks.length ? `Track: ${c.tracks.join(', ')}` : c.category;
             const prereqCheck = checkCoursePrerequisitesForSemester(c.prereq, roadmapModalTarget.semIdx);
             const isPrereqBlocked = enforcePrereq && !prereqCheck.ok;
@@ -7117,6 +7374,15 @@ window.uiuFallOfferings = uiuFallOfferings;
                 }
                 badgeWrap.appendChild(prereqPill);
             }
+            if (dupMatches.length > 0) {
+                const dupPill = document.createElement('span');
+                dupPill.className = 'roadmap-dup-pill';
+                const dupWhere = dupMatches.map(m => m.semIdx === roadmapModalTarget.semIdx ? `this ${isReadmissionTarget ? 'card' : 'trimester'}` : m.semLabel).join(', ');
+                dupPill.textContent = isTargetSem
+                    ? `🔁 Already in ${isReadmissionTarget ? 'Readmission' : `T${roadmapModalTarget.semIdx + 1}`}`
+                    : `🔁 Duplicate: In ${dupWhere}`;
+                badgeWrap.appendChild(dupPill);
+            }
             if (modalClashBadge) {
                 badgeWrap.appendChild(modalClashBadge);
             }
@@ -7131,14 +7397,16 @@ window.uiuFallOfferings = uiuFallOfferings;
             btn.style.fontSize = '0.76rem';
             btn.textContent = isPrereqBlocked
                 ? '🔒 Prereq'
-                : (roadmapModalTarget.replaceIdx !== null ? 'Select' : (isTargetSem ? '✓ Added' : '+ Add'));
+                : (dupMatches.length > 0 && roadmapModalTarget.replaceIdx === null
+                    ? (isTargetSem ? '🔁 Exists' : '🔁 Duplicate')
+                    : (roadmapModalTarget.replaceIdx !== null ? 'Select' : '+ Add'));
 
             row.append(left, btn);
             resultsEl.appendChild(row);
         });
     }
 
-    function addCatalogCourseToRoadmap(code, forceOverride = false) {
+    function addCatalogCourseToRoadmap(code, forcePrereqOverride = false, forceDupOverride = false) {
         if (!roadmapState) return;
         const catalogMap = new Map(getRoadmapAllCatalogCourses().map(c => [c.code.toUpperCase(), c]));
         const found = catalogMap.get(String(code || '').toUpperCase());
@@ -7157,10 +7425,19 @@ window.uiuFallOfferings = uiuFallOfferings;
         };
 
         const enforcePrereq = semIdx !== -1 && document.getElementById('roadmapEnforcePrereqToggle')?.checked !== false;
-        if (enforcePrereq && !forceOverride) {
+        if (enforcePrereq && !forcePrereqOverride) {
             const prereqCheck = checkCoursePrerequisitesForSemester(entry.prereq, semIdx);
             if (!prereqCheck.ok) {
                 showRoadmapPrereqAlert(entry, semIdx, prereqCheck, false);
+                return;
+            }
+        }
+
+        const replaceExclude = replaceIdx !== null ? { semIdx, cIdx: replaceIdx } : null;
+        if (!forceDupOverride) {
+            const dupMatches = findDuplicateOccurrencesForCourse(entry.code, replaceExclude);
+            if (dupMatches.length > 0) {
+                showRoadmapDuplicateAlert(entry, semIdx, dupMatches, false, forcePrereqOverride);
                 return;
             }
         }
@@ -7170,10 +7447,6 @@ window.uiuFallOfferings = uiuFallOfferings;
             targetSem[replaceIdx] = entry;
             closeRoadmapAddModal();
         } else {
-            if (targetSem.some(x => x.code.toUpperCase() === entry.code.toUpperCase())) {
-                alert(`${entry.code} is already in ${semIdx === -1 ? 'Readmission' : `Trimester ${semIdx + 1}`}.`);
-                return;
-            }
             targetSem.push(entry);
         }
 
@@ -7184,14 +7457,14 @@ window.uiuFallOfferings = uiuFallOfferings;
         }
     }
 
-    function addCustomCourseToRoadmap(forceOverride = false) {
+    function addCustomCourseToRoadmap(forcePrereqOverride = false, forceDupOverride = false) {
         const codeEl = document.getElementById('roadmapCustomCode');
         const titleEl = document.getElementById('roadmapCustomTitle');
         const prereqEl = document.getElementById('roadmapCustomPrereq');
         const crEl = document.getElementById('roadmapCustomCr');
         if (!roadmapState || !codeEl || !titleEl) return;
 
-        const code = codeEl.value.trim().toUpperCase().slice(0, 24);
+        const code = normalizeRoadmapCourseCode(codeEl.value).slice(0, 24);
         const title = titleEl.value.trim().slice(0, 120) || code;
         const prereq = prereqEl ? prereqEl.value.trim().toUpperCase().slice(0, 120) : '';
         const crRaw = parseFloat(crEl?.value);
@@ -7216,10 +7489,19 @@ window.uiuFallOfferings = uiuFallOfferings;
         };
 
         const enforcePrereq = semIdx !== -1 && document.getElementById('roadmapEnforcePrereqToggle')?.checked !== false;
-        if (enforcePrereq && !forceOverride) {
+        if (enforcePrereq && !forcePrereqOverride) {
             const prereqCheck = checkCoursePrerequisitesForSemester(entry.prereq, semIdx);
             if (!prereqCheck.ok) {
                 showRoadmapPrereqAlert(entry, semIdx, prereqCheck, true);
+                return;
+            }
+        }
+
+        const replaceExclude = replaceIdx !== null ? { semIdx, cIdx: replaceIdx } : null;
+        if (!forceDupOverride) {
+            const dupMatches = findDuplicateOccurrencesForCourse(entry.code, replaceExclude);
+            if (dupMatches.length > 0) {
+                showRoadmapDuplicateAlert(entry, semIdx, dupMatches, true, forcePrereqOverride);
                 return;
             }
         }

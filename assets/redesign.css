@@ -2668,6 +2668,27 @@ body.dark-mode .roadmap-completed-pill {
     background: rgba(16, 185, 129, 0.1);
 }
 
+.roadmap-item-row.is-duplicate-course {
+    background: var(--same-day-bg);
+    border-left: 3px dashed var(--accent-amber);
+    padding-left: 8px;
+    padding-right: 6px;
+    border-radius: var(--radius-sm);
+    margin: 3px 0;
+}
+
+.roadmap-dup-pill {
+    font-size: 0.67rem;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    color: var(--accent-amber);
+    border: 1px solid var(--same-day-border);
+    background: var(--same-day-bg);
+    white-space: nowrap;
+}
+
 body.dark-mode .roadmap-clash-pill.is-ok {
     color: #34d399;
 }
