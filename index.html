@@ -5958,32 +5958,126 @@ window.uiuFallOfferings = uiuFallOfferings;
         };
     }
 
+    function buildRoadmapPrereqLookup() {
+        const lookup = new Map();
+        const eqList = (typeof uiuCourseEquivalences !== 'undefined' && Array.isArray(uiuCourseEquivalences)) ? uiuCourseEquivalences : [];
+        const registerCode = (code, prereqStr) => {
+            const cUp = String(code || '').trim().toUpperCase();
+            const pStr = String(prereqStr || '').trim();
+            if (!cUp || !pStr || /^none$/i.test(pStr)) return;
+            if (!lookup.has(cUp)) lookup.set(cUp, pStr);
+            eqList.forEach(eq => {
+                const m = eq.mainCode.toUpperCase();
+                const e = eq.eqCode.toUpperCase();
+                if (m === cUp && !lookup.has(e)) lookup.set(e, pStr);
+                if (e === cUp && !lookup.has(m)) lookup.set(m, pStr);
+            });
+        };
+        getRoadmapAllCatalogCourses().forEach(c => registerCode(c.code, c.prereq));
+        (roadmapState?.completed || []).forEach(c => registerCode(c.code, c.prereq));
+        (roadmapState?.semesters || []).forEach(sem => sem.forEach(c => registerCode(c.code, c.prereq)));
+        return lookup;
+    }
+
+    function addRoadmapCourseWithEquiv(set, codeUp) {
+        const eqList = (typeof uiuCourseEquivalences !== 'undefined' && Array.isArray(uiuCourseEquivalences)) ? uiuCourseEquivalences : [];
+        set.add(codeUp);
+        eqList.forEach(eq => {
+            const m = eq.mainCode.toUpperCase();
+            const e = eq.eqCode.toUpperCase();
+            if (m === codeUp) set.add(e);
+            if (e === codeUp) set.add(m);
+        });
+    }
+
+    function getReadmissionImpliedPrereqs() {
+        const completedDirect = new Set();
+        const impliedMap = new Map();
+        const completedList = Array.isArray(roadmapState?.completed) ? roadmapState.completed : [];
+        if (completedList.length === 0) {
+            return { completedDirect, impliedMap };
+        }
+
+        const lookup = buildRoadmapPrereqLookup();
+        const eqList = (typeof uiuCourseEquivalences !== 'undefined' && Array.isArray(uiuCourseEquivalences)) ? uiuCourseEquivalences : [];
+        const visited = new Set();
+        const queue = [];
+
+        completedList.forEach(c => {
+            const cUp = String(c.code || '').trim().toUpperCase();
+            if (!cUp) return;
+            addRoadmapCourseWithEquiv(completedDirect, cUp);
+            if (!visited.has(cUp)) {
+                visited.add(cUp);
+                queue.push({ code: cUp, root: cUp });
+            }
+            eqList.forEach(eq => {
+                const m = eq.mainCode.toUpperCase();
+                const e = eq.eqCode.toUpperCase();
+                const alias = m === cUp ? e : (e === cUp ? m : '');
+                if (alias && !visited.has(alias)) {
+                    visited.add(alias);
+                    queue.push({ code: alias, root: cUp });
+                }
+            });
+        });
+
+        while (queue.length > 0) {
+            const { code, root } = queue.shift();
+            const pStr = lookup.get(code);
+            if (!pStr) continue;
+            pStr.split(',').map(p => p.trim()).filter(Boolean).forEach(part => {
+                if (/min\s*\d+(?:\.\d+)?\s*credits?/i.test(part)) return;
+                const codeMatch = part.match(/\b([A-Z]{2,5})\s*(\d{3,4}[A-Z]?)\b/i);
+                if (!codeMatch) return;
+                const normCode = `${codeMatch[1].toUpperCase()} ${codeMatch[2].toUpperCase()}`;
+                const variants = [normCode];
+                eqList.forEach(eq => {
+                    const m = eq.mainCode.toUpperCase();
+                    const e = eq.eqCode.toUpperCase();
+                    if (m === normCode) variants.push(e);
+                    if (e === normCode) variants.push(m);
+                });
+                variants.forEach(v => {
+                    if (!completedDirect.has(v) && !impliedMap.has(v)) {
+                        impliedMap.set(v, root);
+                    }
+                    if (!visited.has(v)) {
+                        visited.add(v);
+                        queue.push({ code: v, root });
+                    }
+                });
+            });
+        }
+
+        return { completedDirect, impliedMap };
+    }
+
     function checkCoursePrerequisitesForSemester(prereqStr, targetSemIdx) {
         const raw = String(prereqStr || '').trim();
         if (targetSemIdx === -1 || !raw || /^none$/i.test(raw)) {
-            return { ok: true, missing: [], tokens: [], earnedCreditsBefore: 0 };
+            return { ok: true, missing: [], tokens: [], impliedBy: [], earnedCreditsBefore: 0 };
         }
 
+        const explicitBefore = new Set();
         const completedBefore = new Set();
         const sameSemCodes = new Set();
         const laterSemByCode = new Map();
         let earnedCreditsBefore = 0;
 
-        const eqList = (typeof uiuCourseEquivalences !== 'undefined' && Array.isArray(uiuCourseEquivalences)) ? uiuCourseEquivalences : [];
-        const addWithEquiv = (set, codeUp) => {
-            set.add(codeUp);
-            eqList.forEach(eq => {
-                if (eq.mainCode.toUpperCase() === codeUp) set.add(eq.eqCode.toUpperCase());
-                if (eq.eqCode.toUpperCase() === codeUp) set.add(eq.mainCode.toUpperCase());
-            });
-        };
-
-        // Readmission completed courses count as completed prior to Trimester 1
+        // Readmission completed courses + all transitive prerequisites count as completed prior to Trimester 1
+        const readmissionInfo = getReadmissionImpliedPrereqs();
         (roadmapState?.completed || []).forEach(c => {
             const cUp = String(c.code || '').trim().toUpperCase();
             if (!cUp) return;
             earnedCreditsBefore += Number(c.cr) || 0;
-            addWithEquiv(completedBefore, cUp);
+        });
+        readmissionInfo.completedDirect.forEach(cUp => {
+            explicitBefore.add(cUp);
+            completedBefore.add(cUp);
+        });
+        readmissionInfo.impliedMap.forEach((_, cUp) => {
+            completedBefore.add(cUp);
         });
 
         (roadmapState?.semesters || []).forEach((sem, sIdx) => {
@@ -5992,9 +6086,10 @@ window.uiuFallOfferings = uiuFallOfferings;
                 if (!cUp) return;
                 if (sIdx < targetSemIdx) {
                     earnedCreditsBefore += Number(c.cr) || 0;
-                    addWithEquiv(completedBefore, cUp);
+                    addRoadmapCourseWithEquiv(explicitBefore, cUp);
+                    addRoadmapCourseWithEquiv(completedBefore, cUp);
                 } else if (sIdx === targetSemIdx) {
-                    addWithEquiv(sameSemCodes, cUp);
+                    addRoadmapCourseWithEquiv(sameSemCodes, cUp);
                 } else {
                     if (!laterSemByCode.has(cUp)) laterSemByCode.set(cUp, sIdx + 1);
                 }
@@ -6004,6 +6099,7 @@ window.uiuFallOfferings = uiuFallOfferings;
         const parts = raw.split(',').map(p => p.trim()).filter(Boolean);
         const missing = [];
         const tokens = [];
+        const impliedBy = [];
 
         parts.forEach(part => {
             const crMatch = part.match(/min\s*(\d+(?:\.\d+)?)\s*credits?/i);
@@ -6031,11 +6127,13 @@ window.uiuFallOfferings = uiuFallOfferings;
                         reason = `scheduled later in Trimester ${laterSemByCode.get(normCode)}`;
                     }
                     missing.push({ token: normCode, reason });
+                } else if (!explicitBefore.has(normCode) && readmissionInfo.impliedMap.has(normCode)) {
+                    impliedBy.push({ token: normCode, via: readmissionInfo.impliedMap.get(normCode) });
                 }
             }
         });
 
-        return { ok: missing.length === 0, missing, tokens, earnedCreditsBefore };
+        return { ok: missing.length === 0, missing, tokens, impliedBy, earnedCreditsBefore };
     }
 
     function clearRoadmapPrereqAlert() {
@@ -6522,6 +6620,12 @@ window.uiuFallOfferings = uiuFallOfferings;
 
         // 1. Render Readmission / Completed Credits Card (works just like Trimester 1, Trimester 2)
         const completedList = Array.isArray(roadmapState.completed) ? roadmapState.completed : [];
+        const readmissionPrereqInfo = getReadmissionImpliedPrereqs();
+        const catalogCodeSet = new Set(getRoadmapAllCatalogCourses().map(x => String(x.code || '').toUpperCase()));
+        const impliedUnlockCodes = [...readmissionPrereqInfo.impliedMap.keys()].filter(code => catalogCodeSet.has(code));
+        const impliedUnlockNote = impliedUnlockCodes.length > 0
+            ? `<div id="roadmapReadmissionUnlockedNote" style="font-size: 0.74rem; color: #059669; padding: 6px 8px; margin-top: 6px; border-radius: 6px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.22);">✓ Auto-unlocked ${impliedUnlockCodes.length} prerequisite${impliedUnlockCodes.length > 1 ? 's' : ''}: ${escapeHtml(impliedUnlockCodes.slice(0, 4).join(', '))}${impliedUnlockCodes.length > 4 ? ` +${impliedUnlockCodes.length - 4} more` : ''}</div>`
+            : '';
         const readmissionCard = document.createElement('div');
         readmissionCard.id = 'roadmapReadmissionCard';
         readmissionCard.className = 'tri-card roadmap-sem-card roadmap-readmission-card scroll-reveal is-revealed';
@@ -6557,6 +6661,7 @@ window.uiuFallOfferings = uiuFallOfferings;
                     </div>
                 </div>
                 <ul class="tri-course-list">${readmissionItemsHTML}</ul>
+                ${impliedUnlockNote}
             </div>
             <div class="roadmap-card-footer">
                 <button type="button" class="btn-action" onclick="openRoadmapAddModal(-1, 'ALL')">+ Course</button>
@@ -6629,9 +6734,14 @@ window.uiuFallOfferings = uiuFallOfferings;
                     }
 
                     const prereqCheck = checkCoursePrerequisitesForSemester(c.prereq, semIdx);
+                    const prereqViaList = (prereqCheck.impliedBy && prereqCheck.impliedBy.length > 0)
+                        ? [...new Set(prereqCheck.impliedBy.map(x => x.via))].join(', ')
+                        : '';
                     const prereqBadgeHTML = (c.prereq && !/^none$/i.test(c.prereq))
                         ? (prereqCheck.ok
-                            ? `<div class="planner-prereq">Prereq: ${escapeHtml(c.prereq)}</div>`
+                            ? (prereqViaList
+                                ? `<div class="planner-prereq" style="color: #059669;">✓ Prereq: ${escapeHtml(c.prereq)} (via Readmission: ${escapeHtml(prereqViaList)})</div>`
+                                : `<div class="planner-prereq">Prereq: ${escapeHtml(c.prereq)}</div>`)
                             : `<div class="planner-prereq" style="color: var(--accent-rose); font-weight: 600;">🔒 Prereq unmet: ${escapeHtml(prereqCheck.missing.map(m => `${m.token} (${m.reason})`).join('; '))}</div>`)
                         : '';
 
@@ -6995,7 +7105,12 @@ window.uiuFallOfferings = uiuFallOfferings;
                 const prereqPill = document.createElement('span');
                 if (prereqCheck.ok) {
                     prereqPill.className = 'roadmap-clash-pill is-ok';
-                    prereqPill.textContent = `✓ Prereq met (${c.prereq})`;
+                    const viaList = (prereqCheck.impliedBy && prereqCheck.impliedBy.length > 0)
+                        ? [...new Set(prereqCheck.impliedBy.map(x => x.via))].join(', ')
+                        : '';
+                    prereqPill.textContent = viaList
+                        ? `✓ Prereq met via Readmission (${viaList})`
+                        : `✓ Prereq met (${c.prereq})`;
                 } else {
                     prereqPill.className = 'roadmap-clash-pill is-time';
                     prereqPill.textContent = `🔒 Requires: ${prereqCheck.missing.map(m => m.token).join(', ')} before T${roadmapModalTarget.semIdx + 1}`;
