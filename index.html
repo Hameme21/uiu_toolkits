@@ -1193,6 +1193,26 @@
 
         <div id="roadmapPrereqAlert" class="roadmap-prereq-alert"></div>
 
+        <div id="roadmapReadmissionImportRow" class="roadmap-readmission-import-row">
+            <span style="font-weight: 600;">🎓 Quick Import Completed Trimester:</span>
+            <select id="roadmapReadmissionTriSelect" style="max-width: 170px;">
+                <option value="">-- Choose Trimester --</option>
+                <option value="1st Trimester">1st Trimester</option>
+                <option value="2nd Trimester">2nd Trimester</option>
+                <option value="3rd Trimester">3rd Trimester</option>
+                <option value="4th Trimester">4th Trimester</option>
+                <option value="5th Trimester">5th Trimester</option>
+                <option value="6th Trimester">6th Trimester</option>
+                <option value="7th Trimester">7th Trimester</option>
+                <option value="8th Trimester">8th Trimester</option>
+                <option value="9th Trimester">9th Trimester</option>
+                <option value="10th Trimester">10th Trimester</option>
+                <option value="11th Trimester">11th Trimester</option>
+                <option value="12th Trimester">12th Trimester</option>
+            </select>
+            <button type="button" class="btn-action" onclick="importTrimesterIntoReadmission()">Import as Completed</button>
+        </div>
+
         <div id="roadmapModalResults" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; min-height: 210px; max-height: 46vh;"></div>
 
         <div class="roadmap-custom-form">
@@ -5940,8 +5960,8 @@ window.uiuFallOfferings = uiuFallOfferings;
 
     function checkCoursePrerequisitesForSemester(prereqStr, targetSemIdx) {
         const raw = String(prereqStr || '').trim();
-        if (!raw || /^none$/i.test(raw)) {
-            return { ok: true, missing: [], tokens: [] };
+        if (targetSemIdx === -1 || !raw || /^none$/i.test(raw)) {
+            return { ok: true, missing: [], tokens: [], earnedCreditsBefore: 0 };
         }
 
         const completedBefore = new Set();
@@ -5957,6 +5977,14 @@ window.uiuFallOfferings = uiuFallOfferings;
                 if (eq.eqCode.toUpperCase() === codeUp) set.add(eq.mainCode.toUpperCase());
             });
         };
+
+        // Readmission completed courses count as completed prior to Trimester 1
+        (roadmapState?.completed || []).forEach(c => {
+            const cUp = String(c.code || '').trim().toUpperCase();
+            if (!cUp) return;
+            earnedCreditsBefore += Number(c.cr) || 0;
+            addWithEquiv(completedBefore, cUp);
+        });
 
         (roadmapState?.semesters || []).forEach((sem, sIdx) => {
             sem.forEach(c => {
@@ -6163,7 +6191,13 @@ window.uiuFallOfferings = uiuFallOfferings;
                 category: classifyRoadmapCourse(c.code, major)
             }));
         });
-        return { major, semesters };
+        return { major, completed: [], semesters };
+    }
+
+    function getRoadmapTargetList(semIdx) {
+        if (!roadmapState) return null;
+        if (!Array.isArray(roadmapState.completed)) roadmapState.completed = [];
+        return semIdx === -1 ? roadmapState.completed : roadmapState.semesters[semIdx];
     }
 
     function sanitizeRoadmapEntry(raw, catalogMap, major) {
@@ -6220,14 +6254,18 @@ window.uiuFallOfferings = uiuFallOfferings;
     function encodeRoadmapSharePayload(stateObj = roadmapState) {
         if (!stateObj) return '';
         const catalogMap = new Map(getRoadmapAllCatalogCourses().map(c => [c.code.toUpperCase(), c]));
-        const compactSemesters = stateObj.semesters.map(sem => sem.map(c => {
+        const compactList = (arr) => (arr || []).map(c => {
             const found = catalogMap.get(String(c.code || '').toUpperCase());
             if ((found && found.title === c.title && Number(found.cr) === Number(c.cr)) || isMajorPlaceholder(c.code) || isGedPlaceholder(c.code)) {
                 return c.code;
             }
             return [c.code, c.title, c.cr];
-        }));
+        });
+        const compactSemesters = stateObj.semesters.map(compactList);
         const payload = { v: 1, m: stateObj.major, s: compactSemesters };
+        if (Array.isArray(stateObj.completed) && stateObj.completed.length > 0) {
+            payload.r = compactList(stateObj.completed);
+        }
         const json = JSON.stringify(payload);
         const bytes = new TextEncoder().encode(json);
         let bin = '';
@@ -6250,11 +6288,13 @@ window.uiuFallOfferings = uiuFallOfferings;
             const major = validMajors.includes(data.m) ? data.m : ROADMAP_DEFAULT_MAJOR;
             const catalogMap = new Map(getRoadmapAllCatalogCourses().map(c => [c.code.toUpperCase(), c]));
 
+            const completed = (Array.isArray(data.r) ? data.r.slice(0, 60) : [])
+                .map(item => sanitizeRoadmapEntry(item, catalogMap, major)).filter(Boolean);
             const semesters = Array.from({ length: 12 }, (_, idx) => {
                 const rawList = Array.isArray(data.s[idx]) ? data.s[idx].slice(0, 24) : [];
                 return rawList.map(item => sanitizeRoadmapEntry(item, catalogMap, major)).filter(Boolean);
             });
-            return { major, semesters };
+            return { major, completed, semesters };
         } catch (e) {
             return null;
         }
@@ -6285,6 +6325,8 @@ window.uiuFallOfferings = uiuFallOfferings;
                     const major = Object.keys(electiveTracks).includes(parsed.major) ? parsed.major : ROADMAP_DEFAULT_MAJOR;
                     return {
                         major,
+                        completed: (Array.isArray(parsed.completed) ? parsed.completed : [])
+                            .map(it => sanitizeRoadmapEntry(it, catalogMap, major)).filter(Boolean),
                         semesters: parsed.semesters.map(list =>
                             (Array.isArray(list) ? list : []).map(it => sanitizeRoadmapEntry(it, catalogMap, major)).filter(Boolean)
                         )
@@ -6301,6 +6343,9 @@ window.uiuFallOfferings = uiuFallOfferings;
         const allElectiveSet = new Set(Object.values(electiveTracks).flat().map(c => c.code.toUpperCase()));
         const gedOptSet = new Set((generalEducation || []).map(c => c.code.toUpperCase()));
 
+        let completedCredits = 0;
+        let completedCourses = 0;
+        let plannedCredits = 0;
         let totalCredits = 0;
         let totalCourses = 0;
         let activeSemesters = 0;
@@ -6312,32 +6357,49 @@ window.uiuFallOfferings = uiuFallOfferings;
         const seenGedCodes = new Set();
         const semesterCredits = [];
 
+        const trackBadges = (c) => {
+            const codeUp = String(c.code || '').toUpperCase();
+            if (majorSet.has(codeUp) && !seenMajorCodes.has(codeUp)) {
+                seenMajorCodes.add(codeUp);
+                majorElectiveCount++;
+            }
+            if (allElectiveSet.has(codeUp) && !seenAnyElectiveCodes.has(codeUp)) {
+                seenAnyElectiveCodes.add(codeUp);
+                anyElectiveCount++;
+            }
+            if (gedOptSet.has(codeUp) && !seenGedCodes.has(codeUp)) {
+                seenGedCodes.add(codeUp);
+                gedOptCount++;
+            }
+        };
+
+        (roadmapState?.completed || []).forEach(c => {
+            const cr = Number(c.cr) || 0;
+            completedCredits += cr;
+            completedCourses++;
+            totalCredits += cr;
+            totalCourses++;
+            trackBadges(c);
+        });
+
         (roadmapState?.semesters || []).forEach(sem => {
             let semCr = 0;
             if (sem.length > 0) activeSemesters++;
             sem.forEach(c => {
                 const cr = Number(c.cr) || 0;
                 semCr += cr;
+                plannedCredits += cr;
                 totalCredits += cr;
                 totalCourses++;
-                const codeUp = String(c.code || '').toUpperCase();
-                if (majorSet.has(codeUp) && !seenMajorCodes.has(codeUp)) {
-                    seenMajorCodes.add(codeUp);
-                    majorElectiveCount++;
-                }
-                if (allElectiveSet.has(codeUp) && !seenAnyElectiveCodes.has(codeUp)) {
-                    seenAnyElectiveCodes.add(codeUp);
-                    anyElectiveCount++;
-                }
-                if (gedOptSet.has(codeUp) && !seenGedCodes.has(codeUp)) {
-                    seenGedCodes.add(codeUp);
-                    gedOptCount++;
-                }
+                trackBadges(c);
             });
             semesterCredits.push(semCr);
         });
 
         return {
+            completedCredits,
+            completedCourses,
+            plannedCredits,
             totalCredits,
             totalCourses,
             activeSemesters,
@@ -6380,13 +6442,16 @@ window.uiuFallOfferings = uiuFallOfferings;
         }
 
         if (statsBar) {
-            const avgCr = metrics.activeSemesters > 0 ? (metrics.totalCredits / metrics.activeSemesters).toFixed(1) : '0.0';
+            const avgCr = metrics.activeSemesters > 0 ? (metrics.plannedCredits / metrics.activeSemesters).toFixed(1) : '0.0';
+            const totalSub = metrics.completedCredits > 0
+                ? `${metrics.completedCredits.toFixed(1)} Readmission + ${metrics.plannedCredits.toFixed(1)} Planned (${metrics.totalCourses} courses)`
+                : `${metrics.totalCourses} courses · ${pct}% of degree`;
             statsBar.innerHTML = `
                 <div class="roadmap-stat-box">
-                    <div class="r-label">Total Planned Credits</div>
+                    <div class="r-label">Total Credits (Completed + Plan)</div>
                     <div class="r-value" style="color: ${metrics.totalCredits >= 141 ? '#059669' : 'var(--primary-color)'};">${metrics.totalCredits.toFixed(1)} / 141.0 Cr</div>
                     <div class="roadmap-progress-track"><div class="roadmap-progress-fill" style="width:${pct}%"></div></div>
-                    <div class="r-sub">${metrics.totalCourses} courses · ${pct}% of degree</div>
+                    <div class="r-sub">${totalSub}</div>
                 </div>
                 <div class="roadmap-stat-box">
                     <div class="r-label">Per-Semester Pace</div>
@@ -6454,6 +6519,53 @@ window.uiuFallOfferings = uiuFallOfferings;
         }
 
         grid.innerHTML = '';
+
+        // 1. Render Readmission / Completed Credits Card (works just like Trimester 1, Trimester 2)
+        const completedList = Array.isArray(roadmapState.completed) ? roadmapState.completed : [];
+        const readmissionCard = document.createElement('div');
+        readmissionCard.id = 'roadmapReadmissionCard';
+        readmissionCard.className = 'tri-card roadmap-sem-card roadmap-readmission-card scroll-reveal is-revealed';
+        const readmissionItemsHTML = completedList.length === 0
+            ? `<div style="padding: 14px 4px; text-align: center; font-size: 0.8rem; color: var(--text-muted);">Add already completed courses here for readmission or credit transfer. Counts toward total credits &amp; unlocks prerequisites.</div>`
+            : completedList.map((c, cIdx) => {
+                const cat = classifyRoadmapCourse(c.code, roadmapState.major);
+                const pillCls = cat === 'Major Elective' ? 'is-major' : (cat.startsWith('GED') ? 'is-ged' : '');
+                return `
+                    <li class="tri-course-item roadmap-item-row">
+                        <div class="roadmap-item-main">
+                            <div><strong>${escapeHtml(c.code)}</strong> ${escapeHtml(c.title)}</div>
+                            <div class="roadmap-item-badges">
+                                <span class="badge-credit">${Number(c.cr).toFixed(1)} Cr</span>
+                                <span class="roadmap-cat-pill ${pillCls}">${escapeHtml(cat)}</span>
+                            </div>
+                            ${c.prereq && !/^none$/i.test(c.prereq) ? `<div class="planner-prereq">Prereq: ${escapeHtml(c.prereq)}</div>` : ''}
+                        </div>
+                        <div class="roadmap-item-actions">
+                            <button type="button" class="roadmap-mini-btn" title="Move to Trimester 1" onclick="moveRoadmapCourse(-1, ${cIdx}, 1)">›</button>
+                            <button type="button" class="roadmap-mini-btn is-remove" title="Remove completed course" onclick="removeRoadmapCourse(-1, ${cIdx})">✕</button>
+                        </div>
+                    </li>`;
+            }).join('');
+
+        readmissionCard.innerHTML = `
+            <div>
+                <div class="tri-header">
+                    <span>🎓 Readmission</span>
+                    <div style="display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                        <span class="roadmap-completed-pill">Completed</span>
+                        <span class="badge-credit">${metrics.completedCredits.toFixed(1)} Cr · ${completedList.length}</span>
+                    </div>
+                </div>
+                <ul class="tri-course-list">${readmissionItemsHTML}</ul>
+            </div>
+            <div class="roadmap-card-footer">
+                <button type="button" class="btn-action" onclick="openRoadmapAddModal(-1, 'ALL')">+ Course</button>
+                <button type="button" class="btn-action" onclick="openRoadmapAddModal(-1, 'ELECTIVE')">+ Major</button>
+            </div>
+        `;
+        grid.appendChild(readmissionCard);
+
+        // 2. Render Trimesters 1–12
         roadmapState.semesters.forEach((semCourses, semIdx) => {
             const semCr = metrics.semesterCredits[semIdx] || 0;
             const card = document.createElement('div');
@@ -6535,7 +6647,7 @@ window.uiuFallOfferings = uiuFallOfferings;
                                 ${prereqBadgeHTML}
                             </div>
                             <div class="roadmap-item-actions">
-                                <button type="button" class="roadmap-mini-btn" title="Move to Trimester ${semIdx}" ${semIdx === 0 ? 'disabled' : ''} onclick="moveRoadmapCourse(${semIdx}, ${cIdx}, -1)">‹</button>
+                                <button type="button" class="roadmap-mini-btn" title="${semIdx === 0 ? 'Move to Readmission (Completed)' : `Move to Trimester ${semIdx}`}" onclick="moveRoadmapCourse(${semIdx}, ${cIdx}, -1)">‹</button>
                                 <button type="button" class="roadmap-mini-btn" title="Move to Trimester ${semIdx + 2}" ${semIdx === 11 ? 'disabled' : ''} onclick="moveRoadmapCourse(${semIdx}, ${cIdx}, 1)">›</button>
                                 <button type="button" class="roadmap-mini-btn is-remove" title="Remove course" onclick="removeRoadmapCourse(${semIdx}, ${cIdx})">✕</button>
                             </div>
@@ -6598,17 +6710,21 @@ window.uiuFallOfferings = uiuFallOfferings;
 
     function moveRoadmapCourse(semIdx, courseIdx, delta) {
         const targetSem = semIdx + delta;
-        if (!roadmapState || targetSem < 0 || targetSem > 11) return;
-        const [course] = roadmapState.semesters[semIdx].splice(courseIdx, 1);
+        if (!roadmapState || targetSem < -1 || targetSem > 11) return;
+        const srcList = getRoadmapTargetList(semIdx);
+        const dstList = getRoadmapTargetList(targetSem);
+        if (!srcList || !dstList) return;
+        const [course] = srcList.splice(courseIdx, 1);
         if (!course) return;
-        roadmapState.semesters[targetSem].push(course);
+        dstList.push(course);
         persistRoadmapState();
         renderRoadmapPlanner();
     }
 
     function removeRoadmapCourse(semIdx, courseIdx) {
-        if (!roadmapState || !roadmapState.semesters[semIdx]) return;
-        roadmapState.semesters[semIdx].splice(courseIdx, 1);
+        const list = getRoadmapTargetList(semIdx);
+        if (!list) return;
+        list.splice(courseIdx, 1);
         persistRoadmapState();
         renderRoadmapPlanner();
     }
@@ -6622,10 +6738,10 @@ window.uiuFallOfferings = uiuFallOfferings;
     }
 
     function clearCustomRoadmap() {
-        if (!confirm('Clear all courses from your 12-semester roadmap?')) return;
+        if (!confirm('Clear all courses from Readmission and your 12-semester roadmap?')) return;
         const chosenMajor = document.getElementById('roadmapMajorSelect')?.value || roadmapState?.major || ROADMAP_DEFAULT_MAJOR;
         isViewingSharedRoadmap = false;
-        roadmapState = { major: chosenMajor, semesters: Array.from({ length: 12 }, () => []) };
+        roadmapState = { major: chosenMajor, completed: [], semesters: Array.from({ length: 12 }, () => []) };
         persistRoadmapState();
         renderRoadmapPlanner();
     }
@@ -6652,28 +6768,71 @@ window.uiuFallOfferings = uiuFallOfferings;
         initRoadmapPlanner(true);
     }
 
+    function importTrimesterIntoReadmission() {
+        const sel = document.getElementById('roadmapReadmissionTriSelect');
+        const triName = sel ? sel.value : '';
+        if (!triName || !roadmapState || !Array.isArray(uiuCurriculum[triName])) return;
+        if (!Array.isArray(roadmapState.completed)) roadmapState.completed = [];
+
+        const alreadyDone = new Set(roadmapState.completed.map(c => String(c.code).toUpperCase()));
+        const addedCodes = new Set();
+        uiuCurriculum[triName].forEach(c => {
+            const codeUp = String(c.code).toUpperCase();
+            if (!alreadyDone.has(codeUp)) {
+                roadmapState.completed.push({
+                    code: c.code,
+                    title: c.title,
+                    cr: Number(c.cr) || 3.0,
+                    prereq: c.prereq || '',
+                    category: classifyRoadmapCourse(c.code, roadmapState.major)
+                });
+                alreadyDone.add(codeUp);
+            }
+            addedCodes.add(codeUp);
+        });
+
+        // Avoid duplicate courses remaining in planned trimesters after importing them as completed
+        roadmapState.semesters = roadmapState.semesters.map(sem =>
+            sem.filter(c => !addedCodes.has(String(c.code).toUpperCase()))
+        );
+
+        if (sel) sel.value = '';
+        persistRoadmapState();
+        renderRoadmapPlanner();
+        renderRoadmapModalList();
+    }
+
     // --- ROADMAP ADD COURSE / MAJOR ELECTIVE MODAL ---
     function openRoadmapAddModal(semIdx, mode = 'ALL', replaceIdx = null) {
         const modal = document.getElementById('roadmap-course-modal');
         const titleEl = document.getElementById('roadmapModalTitle');
         const searchEl = document.getElementById('roadmapModalSearch');
         const trackSel = document.getElementById('roadmapModalTrackSelect');
+        const readmissionImportRow = document.getElementById('roadmapReadmissionImportRow');
         if (!modal) return;
 
         roadmapModalTarget = { semIdx, replaceIdx, mode };
         roadmapModalFilter = mode || 'ALL';
 
+        const targetLabel = semIdx === -1 ? 'Readmission (Completed)' : `Trimester ${semIdx + 1}`;
         if (titleEl) {
-            if (replaceIdx !== null && roadmapState?.semesters[semIdx]?.[replaceIdx]) {
-                const slotCode = roadmapState.semesters[semIdx][replaceIdx].code;
+            if (replaceIdx !== null && getRoadmapTargetList(semIdx)?.[replaceIdx]) {
+                const slotCode = getRoadmapTargetList(semIdx)[replaceIdx].code;
                 titleEl.textContent = mode === 'ELECTIVE'
-                    ? `🔬 Choose Major Elective for ${slotCode} (Trimester ${semIdx + 1})`
-                    : `🏛️ Choose Course for ${slotCode} (Trimester ${semIdx + 1})`;
+                    ? `🔬 Choose Major Elective for ${slotCode} (${targetLabel})`
+                    : `🏛️ Choose Course for ${slotCode} (${targetLabel})`;
+            } else if (semIdx === -1) {
+                titleEl.textContent = mode === 'ELECTIVE'
+                    ? '🎓 Add Completed Major Elective to Readmission'
+                    : '🎓 Add Completed Course to Readmission';
             } else {
                 titleEl.textContent = mode === 'ELECTIVE'
                     ? `🔬 Add Major Elective to Trimester ${semIdx + 1}`
                     : `➕ Add Course to Trimester ${semIdx + 1}`;
             }
+        }
+        if (readmissionImportRow) {
+            readmissionImportRow.classList.toggle('is-visible', semIdx === -1);
         }
 
         if (trackSel) {
@@ -6728,6 +6887,9 @@ window.uiuFallOfferings = uiuFallOfferings;
         const track = trackSel ? trackSel.value : 'ALL';
 
         const placedSemesterByCode = new Map();
+        (roadmapState?.completed || []).forEach(c => {
+            placedSemesterByCode.set(String(c.code).toUpperCase(), 'Readmission');
+        });
         (roadmapState?.semesters || []).forEach((sem, sIdx) => {
             sem.forEach(c => placedSemesterByCode.set(String(c.code).toUpperCase(), sIdx + 1));
         });
@@ -6762,17 +6924,20 @@ window.uiuFallOfferings = uiuFallOfferings;
         }
 
         resultsEl.innerHTML = '';
-        const baseTargetCourses = (roadmapState?.semesters[roadmapModalTarget.semIdx] || []).filter((_, i) => i !== roadmapModalTarget.replaceIdx);
-        const enforcePrereq = document.getElementById('roadmapEnforcePrereqToggle')?.checked !== false;
+        const isReadmissionTarget = roadmapModalTarget.semIdx === -1;
+        const baseTargetCourses = (getRoadmapTargetList(roadmapModalTarget.semIdx) || []).filter((_, i) => i !== roadmapModalTarget.replaceIdx);
+        const enforcePrereq = !isReadmissionTarget && document.getElementById('roadmapEnforcePrereqToggle')?.checked !== false;
         list.slice(0, 80).forEach(c => {
             const existingSem = placedSemesterByCode.get(c.code.toUpperCase());
-            const isTargetSem = existingSem === (roadmapModalTarget.semIdx + 1);
+            const isTargetSem = isReadmissionTarget
+                ? existingSem === 'Readmission'
+                : existingSem === (roadmapModalTarget.semIdx + 1);
             const trackTag = c.tracks && c.tracks.length ? `Track: ${c.tracks.join(', ')}` : c.category;
             const prereqCheck = checkCoursePrerequisitesForSemester(c.prereq, roadmapModalTarget.semIdx);
             const isPrereqBlocked = enforcePrereq && !prereqCheck.ok;
 
             let modalClashBadge = null;
-            const candMatch = findRoutineMatchForCourse(c.code);
+            const candMatch = isReadmissionTarget ? null : findRoutineMatchForCourse(c.code);
             if (candMatch) {
                 const sameTimeWith = [];
                 const sameDayWith = [];
@@ -6816,7 +6981,7 @@ window.uiuFallOfferings = uiuFallOfferings;
                 `${Number(c.cr).toFixed(1)} Cr`,
                 trackTag,
                 c.prereq ? `Prereq: ${c.prereq}` : '',
-                existingSem ? `In Trimester ${existingSem}` : ''
+                existingSem ? (existingSem === 'Readmission' ? 'In Readmission (Completed)' : `In Trimester ${existingSem}`) : ''
             ].filter(Boolean).join(' · ');
 
             left.append(titleLine, metaLine);
@@ -6826,7 +6991,7 @@ window.uiuFallOfferings = uiuFallOfferings;
             badgeWrap.style.flexWrap = 'wrap';
             badgeWrap.style.gap = '5px';
 
-            if (c.prereq && !/^none$/i.test(c.prereq)) {
+            if (!isReadmissionTarget && c.prereq && !/^none$/i.test(c.prereq)) {
                 const prereqPill = document.createElement('span');
                 if (prereqCheck.ok) {
                     prereqPill.className = 'roadmap-clash-pill is-ok';
@@ -6865,7 +7030,7 @@ window.uiuFallOfferings = uiuFallOfferings;
         if (!found) return;
 
         const { semIdx, replaceIdx } = roadmapModalTarget;
-        const targetSem = roadmapState.semesters[semIdx];
+        const targetSem = getRoadmapTargetList(semIdx);
         if (!targetSem) return;
 
         const entry = {
@@ -6876,7 +7041,7 @@ window.uiuFallOfferings = uiuFallOfferings;
             category: classifyRoadmapCourse(found.code, roadmapState.major)
         };
 
-        const enforcePrereq = document.getElementById('roadmapEnforcePrereqToggle')?.checked !== false;
+        const enforcePrereq = semIdx !== -1 && document.getElementById('roadmapEnforcePrereqToggle')?.checked !== false;
         if (enforcePrereq && !forceOverride) {
             const prereqCheck = checkCoursePrerequisitesForSemester(entry.prereq, semIdx);
             if (!prereqCheck.ok) {
@@ -6891,7 +7056,7 @@ window.uiuFallOfferings = uiuFallOfferings;
             closeRoadmapAddModal();
         } else {
             if (targetSem.some(x => x.code.toUpperCase() === entry.code.toUpperCase())) {
-                alert(`${entry.code} is already in Trimester ${semIdx + 1}.`);
+                alert(`${entry.code} is already in ${semIdx === -1 ? 'Readmission' : `Trimester ${semIdx + 1}`}.`);
                 return;
             }
             targetSem.push(entry);
@@ -6924,7 +7089,7 @@ window.uiuFallOfferings = uiuFallOfferings;
         }
 
         const { semIdx, replaceIdx } = roadmapModalTarget;
-        const targetSem = roadmapState.semesters[semIdx];
+        const targetSem = getRoadmapTargetList(semIdx);
         if (!targetSem) return;
 
         const entry = {
@@ -6935,7 +7100,7 @@ window.uiuFallOfferings = uiuFallOfferings;
             category: classifyRoadmapCourse(code, roadmapState.major)
         };
 
-        const enforcePrereq = document.getElementById('roadmapEnforcePrereqToggle')?.checked !== false;
+        const enforcePrereq = semIdx !== -1 && document.getElementById('roadmapEnforcePrereqToggle')?.checked !== false;
         if (enforcePrereq && !forceOverride) {
             const prereqCheck = checkCoursePrerequisitesForSemester(entry.prereq, semIdx);
             if (!prereqCheck.ok) {
@@ -7152,6 +7317,32 @@ window.uiuFallOfferings = uiuFallOfferings;
         ];
 
         const subtotalRowNums = [];
+        const completedList = Array.isArray(roadmapState.completed) ? roadmapState.completed : [];
+        if (completedList.length > 0) {
+            const startRow1 = sheet1Rows.length + 1;
+            completedList.forEach(c => {
+                sheet1Rows.push([
+                    { v: 'Readmission (Completed)', s: 0 },
+                    { v: c.code, s: 1 },
+                    { v: c.title, s: 0 },
+                    { t: 'n', v: Number(c.cr) || 0, s: 4 },
+                    { v: classifyRoadmapCourse(c.code, roadmapState.major), s: 0 },
+                    { v: c.prereq || '', s: 0 }
+                ]);
+            });
+            const endRow1 = sheet1Rows.length;
+            const subRow1 = sheet1Rows.length + 1;
+            subtotalRowNums.push(subRow1);
+            sheet1Rows.push([
+                { v: 'Readmission Subtotal', s: 3 },
+                { v: `${completedList.length} courses`, s: 3 },
+                { v: 'Previously completed prior to readmission', s: 3 },
+                { f: `SUM(D${startRow1}:D${endRow1})`, v: metrics.completedCredits || 0, s: 5 },
+                { v: '', s: 3 },
+                { v: '', s: 3 }
+            ]);
+        }
+
         roadmapState.semesters.forEach((sem, idx) => {
             const semName = `Trimester ${idx + 1}`;
             const startRow1 = sheet1Rows.length + 1;
@@ -7213,6 +7404,17 @@ window.uiuFallOfferings = uiuFallOfferings;
             ]
         ];
         let running = 0;
+        const summaryStartRow1 = sheet2Rows.length + 1;
+        if (completedList.length > 0) {
+            running += metrics.completedCredits;
+            const r1 = sheet2Rows.length + 1;
+            sheet2Rows.push([
+                { v: 'Readmission (Completed)', s: 0 },
+                { t: 'n', v: completedList.length, s: 0 },
+                { t: 'n', v: metrics.completedCredits, s: 4 },
+                { f: `C${r1}`, v: running, s: 4 }
+            ]);
+        }
         roadmapState.semesters.forEach((sem, idx) => {
             const semCr = metrics.semesterCredits[idx] || 0;
             running += semCr;
@@ -7221,13 +7423,14 @@ window.uiuFallOfferings = uiuFallOfferings;
                 { v: `Trimester ${idx + 1}`, s: 0 },
                 { t: 'n', v: sem.length, s: 0 },
                 { t: 'n', v: semCr, s: 4 },
-                { f: idx === 0 ? `C${r1}` : `D${r1 - 1}+C${r1}`, v: running, s: 4 }
+                { f: (idx === 0 && completedList.length === 0) ? `C${r1}` : `D${r1 - 1}+C${r1}`, v: running, s: 4 }
             ]);
         });
+        const summaryEndRow1 = sheet2Rows.length;
         sheet2Rows.push([
             { v: 'Total Planned', s: 3 },
-            { f: `SUM(B6:B17)`, v: metrics.totalCourses, s: 3 },
-            { f: `SUM(C6:C17)`, v: metrics.totalCredits, s: 5 },
+            { f: `SUM(B${summaryStartRow1}:B${summaryEndRow1})`, v: metrics.totalCourses, s: 3 },
+            { f: `SUM(C${summaryStartRow1}:C${summaryEndRow1})`, v: metrics.totalCredits, s: 5 },
             { t: 'n', v: running, s: 5 }
         ]);
 

@@ -2531,6 +2531,43 @@ body.dark-mode .roadmap-cat-pill.is-ged {
     cursor: pointer;
 }
 
+.roadmap-readmission-card {
+    border-top: 3px solid var(--accent-emerald);
+}
+
+.roadmap-completed-pill {
+    font-size: 0.67rem;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.12);
+    color: #059669;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    white-space: nowrap;
+}
+
+body.dark-mode .roadmap-completed-pill {
+    color: #34d399;
+}
+
+.roadmap-readmission-import-row {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    font-size: 0.78rem;
+}
+
+.roadmap-readmission-import-row.is-visible {
+    display: flex;
+}
+
 @media (max-width: 640px) {
     .roadmap-custom-form {
         grid-template-columns: 1fr 1fr;
